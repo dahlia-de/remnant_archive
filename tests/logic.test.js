@@ -507,5 +507,32 @@ ok(L.clue('06DE').name === '계정 이력 및 시스템 감사 로그', 'D85 06-
   ok(/sessionStorage\.removeItem\('remnant\.bgmAfterEnding'\)/.test(hub) && /SND\.tryPlay\('bgm1'/.test(hub), 'D91 허브가 표시를 읽고 지운 뒤 한 번 재생');
 }
 
+// 플레이 기록 전송 (Amplitude): 개인정보 금지, 이벤트 이름, 버전 일치, 두 진입점, 판 번호 저장
+{
+  const ga = fs.readFileSync(path.join(dir, 'js', 'analytics.js'), 'utf8');
+  const la = fs.readFileSync(path.join(dir, '..', 'landing', 'analytics.js'), 'utf8');
+  const gameHtml = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const landHtml = fs.readFileSync(path.join(dir, '..', 'landing', 'index.html'), 'utf8');
+  const ver = JSON.parse(fs.readFileSync(path.join(dir, '..', 'desktop', 'package.json'), 'utf8')).version;
+  const noComment = (t) => t.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+
+  ok(!/player_name|player_avatar|\bmemo\b/.test(noComment(ga) + noComment(la)), '전송 코드에 이름·아바타·메모 없음');
+  ['game_start', 'first_clue_acquired', 'first_clue_combo_success', 'demo_ending_reached']
+    .forEach((e) => ok(ga.includes(`'${e}'`), '게임 이벤트 ' + e));
+  ['landing_view', 'demo_cta_click'].forEach((e) => ok(la.includes(`'${e}'`), '랜딩 이벤트 ' + e));
+  ok(ga.includes(`BUILD_VERSION = '${ver}'`) && la.includes(`BUILD_VERSION = '${ver}'`),
+    `build_version = desktop/package.json version (${ver})`);
+  ok(/<script src="js\/analytics\.js">/.test(gameHtml), '게임이 js/analytics.js 를 불러옴');
+  ok(/<script src="analytics\.js">/.test(landHtml), '랜딩이 analytics.js 를 불러옴');
+  ok(['topbar', 'hero', 'info'].every((loc) => landHtml.includes(`data-cta="${loc}"`)), '랜딩 플레이 버튼 3곳에 cta_location');
+  ok(/aria-disabled'\) === 'true'\) return;/.test(la), '잠긴 버튼에서는 demo_cta_click 보내지 않음');
+
+  const s0 = L.recompute(L.newState());
+  ok(s0.playthrough_id === null && typeof s0.analytics_sent === 'object', '새 판에 playthrough_id·analytics_sent 칸');
+  S.saveCase(Object.assign(s0, { playthrough_id: 'pt-test', analytics_sent: { game_start: true } }));
+  const back = S.loadCase();
+  ok(back.playthrough_id === 'pt-test' && back.analytics_sent.game_start === true, '새로고침·이어하기에 판 번호·기록 상태 유지');
+}
+
 console.log(`pass ${pass} / fail ${fail}`);
 process.exit(fail ? 1 : 0);

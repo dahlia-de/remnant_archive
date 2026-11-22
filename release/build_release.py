@@ -80,11 +80,12 @@ def build_site():
     if os.path.exists(SITE):
         shutil.rmtree(SITE)
     os.makedirs(SITE)
-    # 랜딩 페이지 → 사이트 루트 (README.md는 올리지 않는다)
+    # 랜딩 페이지 → 사이트 루트 (README.md는 올리지 않는다). analytics.js는 랜딩이 불러오는 파일이라 함께 올린다
     shutil.copy2(os.path.join(landing, 'index.html'), os.path.join(SITE, 'index.html'))
+    shutil.copy2(os.path.join(landing, 'analytics.js'), os.path.join(SITE, 'analytics.js'))
     shutil.copytree(os.path.join(landing, 'images'), os.path.join(SITE, 'images'))
     # 허브와 게임 → /play/
-    n = 2
+    n = 3
     for arc, src, text in web_entries():
         dst = os.path.join(SITE, 'play', *arc.split('/'))
         os.makedirs(os.path.dirname(dst), exist_ok=True)

@@ -39,7 +39,10 @@ window.R01 = window.R01 || {};
       // 장소 조사 (D73): 하위 부분 열람 기록('03A:roster' 등), 보조자료 열람 기록, 눌러 본 오브젝트
       parts_seen: [], notes_read: [], spots_checked: [],
       ending_id: null, ending_evaluation: false, investigation_grade: null,
-      human04_result_revealed: false
+      human04_result_revealed: false,
+      // 플레이 기록 전송용 (js/analytics.js). 판 번호와 '이미 보낸 지점'을 진행 칸에 함께 저장해
+      // 새로고침·이어하기에도 같은 판으로 이어지고, 같은 지점이 두 번 올라가지 않게 한다
+      playthrough_id: null, analytics_sent: {}
     };
     R.CLUES.forEach((c) => { s['clue_' + c.key + '_found'] = false; });
     Object.keys(R.CONNECTIONS).forEach((id) => { s['connection_' + id] = false; });

@@ -19,6 +19,8 @@ window.R01 = window.R01 || {};
 
   /* 허브 [보존 기록] (?view=records): 진행 칸·status를 건드리지 않고 엔딩 수집만 보여 준다 (R-83) */
   const RECORDS_ONLY = params.get('view') === 'records';
+  /* 이번에 새 판을 시작했는지 (플레이 기록의 game_start 판단용, js/analytics.js) */
+  let freshStart = false;
   function bootRecords() {
     const root = document.getElementById('app');
     root.append(
@@ -41,6 +43,7 @@ window.R01 = window.R01 || {};
     if (mode === 'load' && !state) state = S.loadCase();
     if (!state) {
       S.clearCase();                 // R-84: 진행 칸만 비운다. remnant.global은 그대로
+      freshStart = true;
       state = L.recompute(L.newState());
       S.setStatus('in_progress');    // R-81: 시작할 때 in_progress
       S.saveCase(state);
@@ -59,6 +62,7 @@ window.R01 = window.R01 || {};
     state: null,
     commit(fn) {
       fn(app.state);
+      if (R.analytics) R.analytics.milestones(app.state);   // 지나간 지점을 기록 (보냈다는 표시도 아래 저장에 함께 담긴다)
       S.saveCase(app.state);         // 모든 변경을 바로 저장 (R-80)
       app.render();
     },
@@ -133,5 +137,16 @@ window.R01 = window.R01 || {};
   applyReduced();
   if (R.sound) R.sound.preload(Object.keys(R.SFX || {}).filter((id) => !['1', '2', '32'].includes(id) && R.SFX[id].bus !== 'bgm'));   // 게임에서 쓰는 효과음 미리 받기 (D83, 허브 배경음 제외 D91)
   if (RECORDS_ONLY) bootRecords();
-  else { app.state = boot(); app.render(); }
+  else {
+    app.state = boot();
+    app.render();
+    /* 첫 화면이 그려져 조작할 수 있게 된 다음에 기록한다 (판 번호 → 새 판 시작 → 이미 지나간 지점) */
+    if (R.analytics) {
+      const s = app.state;
+      let touched = R.analytics.ensureId(s);
+      if (freshStart && R.analytics.gameStart(s, 'new')) touched = true;
+      if (R.analytics.milestones(s)) touched = true;
+      if (touched) S.saveCase(s);
+    }
+  }
 })(window.R01);

@@ -334,7 +334,7 @@
       <button type="button" data-screen="notice">안내</button>
       <button type="button" data-screen="next">다음 기록</button>
     </nav>
-    <a class="btn btn--primary" data-link="play" href="#">브라우저로 플레이</a>
+    <a class="btn btn--primary" data-link="play" data-cta="topbar" href="#">브라우저로 플레이</a>
   </div>
 </header>
 
@@ -354,7 +354,7 @@
       회사가 보관한 <b>기록</b>과 직원들이 말하는 <b>기억</b>이 조금씩 어긋나 있습니다.
     </p>
     <div class="hero__cta">
-      <a class="btn btn--primary btn--lg" data-link="play" href="#">브라우저로 플레이</a>
+      <a class="btn btn--primary btn--lg" data-link="play" data-cta="hero" href="#">브라우저로 플레이</a>
       <a class="btn btn--lg" data-link="download" href="#">Windows 다운로드</a>
     </div>
     <div class="chips">
@@ -498,7 +498,7 @@
         <h3>브라우저에서 바로 플레이</h3>
         <p>설치 없이 바로 시작합니다. 전체 화면을 권장합니다.</p>
         <p data-pc-note hidden><b>휴대폰·태블릿에서는 플레이할 수 없습니다.</b> PC 브라우저에서 이 페이지를 열어 주세요.</p>
-        <a class="btn btn--primary" data-link="play" href="#">브라우저로 플레이</a>
+        <a class="btn btn--primary" data-link="play" data-cta="info" href="#">브라우저로 플레이</a>
       </div>
       <div class="card">
         <p class="tag">WINDOWS</p>
@@ -811,5 +811,8 @@ var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 })();
 </script>
+
+<!-- 플레이 기록 전송 (Amplitude). 버튼 잠금 처리 뒤에 불러온다. 전송이 실패해도 페이지는 그대로 동작한다 -->
+<script src="analytics.js"></script>
 </body>
 </html>
