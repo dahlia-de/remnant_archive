@@ -1,9 +1,12 @@
 """배포용 묶음 만들기
   python release/build_release.py        → release/dist/ 에 zip 3개
-    1) RemnantArchive-web-<버전>.zip        웹 배포용(itch.io HTML 등). zip 맨 위에 index.html
-    2) RemnantArchiveDemo-<버전>-win-itch.zip     itch.io용 Windows exe + 실행 안내
-    3) RemnantArchiveDemo-<버전>-win-dropbox.zip  드롭박스 공유용 exe + 실행 안내(드롭박스 경고 줄 포함)
+    1) RemnantArchive-web-<데모 이름>.zip             웹 배포용(itch.io HTML 등). zip 맨 위에 index.html
+    2) RemnantArchiveDemo-<데모 이름>-win-itch.zip    itch.io용 Windows exe + 실행 안내
+    3) RemnantArchiveDemo-<데모 이름>-win-dropbox.zip 드롭박스 공유용 exe + 실행 안내(드롭박스 경고 줄 포함)
+  python release/build_release.py web    → 1)번 웹 zip만 (exe 없이 지금 만든 것을 묶어 볼 때)
   python release/build_release.py site   → site/ 에 GitHub Pages용 폴더 (/ = 랜딩, /play/ = 허브+게임)
+<데모 이름>은 desktop/package.json 의 demoLabel(예: demov3)이다. exe 파일 이름만 semver version 을 쓴다
+(전자빌더가 semver 를 요구한다).
 원본 게임 파일은 고치지 않는다. 복사본에서만 허브 파일 이름을 index.html로 바꾸고 허브 주소 세 곳을 함께 바꾼다.
 exe는 desktop/에서 `npm run dist`로 먼저 만들어 둔다. site는 exe가 없어도 만들어진다.
 실행: 저장소 루트에서"""
@@ -13,7 +16,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(HERE, 'dist')
 SITE = os.path.join(ROOT, 'site')
-VERSION = json.load(open(os.path.join(ROOT, 'desktop', 'package.json'), encoding='utf-8'))['version']
+_PKG = json.load(open(os.path.join(ROOT, 'desktop', 'package.json'), encoding='utf-8'))
+VERSION = _PKG['version']                    # semver — exe 파일 이름과 Electron 빌드용
+LABEL = _PKG.get('demoLabel') or VERSION     # 사람이 읽는 데모 이름 — zip 이름과 안내문에 쓴다
 
 PAGES = ['index (1).html', 'first-launch-notice-terminal.html', 'loading.html', 'shinip_demo_complete.html']
 HUB_OLD, HUB_NEW = 'index (1).html', 'index.html'
@@ -59,7 +64,7 @@ def web_entries():
 
 
 def build_web():
-    name = os.path.join(OUT, f'RemnantArchive-web-{VERSION}.zip')
+    name = os.path.join(OUT, f'RemnantArchive-web-{LABEL}.zip')
     with zipfile.ZipFile(name, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for arc, src, text in web_entries():
             if text is None:
@@ -104,12 +109,13 @@ def build_exe(host):
     if not os.path.exists(exe):
         fail(f'{exe} 이 없습니다. desktop/에서 npm run dist를 먼저 실행하세요.')
     note = open(os.path.join(HERE, '실행 안내.txt'), encoding='utf-8').read()
-    note = note.replace('{VERSION}', VERSION).replace('{HOST_WARNING}', DROPBOX_LINE if host == 'dropbox' else '')
+    note = note.replace('{VERSION}', LABEL).replace('{HOST_WARNING}', DROPBOX_LINE if host == 'dropbox' else '')
     note = '﻿' + note.replace('\r\n', '\n').replace('\n', '\r\n')     # 메모장에서 한글이 깨지지 않게 UTF-8(BOM)·CRLF
-    name = os.path.join(OUT, f'RemnantArchiveDemo-{VERSION}-win-{host}.zip')
+    name = os.path.join(OUT, f'RemnantArchiveDemo-{LABEL}-win-{host}.zip')
     with zipfile.ZipFile(name, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         z.writestr('RemnantArchiveDemo/실행 안내.txt', note.encode('utf-8'))
-        z.write(exe, f'RemnantArchiveDemo/{os.path.basename(exe)}')
+        # zip 안에서는 데모 이름으로 바꿔 넣는다 (실행 안내.txt 가 이 이름을 가리킨다)
+        z.write(exe, f'RemnantArchiveDemo/RemnantArchiveDemo-{LABEL}-portable.exe')
     return name
 
 
@@ -118,10 +124,13 @@ if __name__ == '__main__':
         path, n = build_site()
         print(f'[release] {os.path.relpath(path, ROOT)}/  (파일 {n}개) — / 랜딩, /play/ 게임')
         sys.exit(0)
-    if len(sys.argv) > 1:
-        fail(f'모르는 인자: {sys.argv[1]} (쓸 수 있는 값: site)')
+    web_only = len(sys.argv) > 1 and sys.argv[1] == 'web'
+    if len(sys.argv) > 1 and not web_only:
+        fail(f'모르는 인자: {sys.argv[1]} (쓸 수 있는 값: web, site)')
     os.makedirs(OUT, exist_ok=True)
     web, n = build_web()
     print(f'[release] {os.path.relpath(web, ROOT)}  (파일 {n}개)')
+    if web_only:
+        sys.exit(0)
     for host in ('itch', 'dropbox'):
         print('[release] ' + os.path.relpath(build_exe(host), ROOT))

@@ -100,6 +100,18 @@ remnant-intro/
 - 코드 서명이 없어서 처음 실행할 때 Windows SmartScreen 경고가 뜹니다([추가 정보] → [실행]).
 - 아이콘을 바꾸려면 저장소 루트 `아이콘.png`를 바꾼 뒤 `python desktop/scripts/make-icon.py`를 실행합니다.
 
+## 배포용 묶음 만들기 — 지금 만드는 데모는 **demov3**
+
+데모 이름은 `desktop/package.json`의 `demoLabel`(`demov3`) 한 곳에서 관리합니다. 이 이름이 묶음 파일 이름과 플레이 기록(`build_version`)에 그대로 들어갑니다. `version`(semver, 지금 `0.3.0`)은 Electron 빌드와 exe 파일 이름에만 씁니다.
+
+| 명령 | 결과 |
+|---|---|
+| `python release/build_release.py web` | `release/dist/RemnantArchive-web-demov3.zip` — 웹 배포용(itch.io HTML 등). exe 없이 지금 것을 묶어 볼 때 |
+| `python release/build_release.py` | 위 웹 zip + Windows exe zip 2개(itch·드롭박스). `desktop/`에서 `npm run dist`를 먼저 해둬야 합니다 |
+| `python release/build_release.py site` | GitHub Pages용 `site/` 폴더 |
+
+데모 이름을 바꿀 때는 `desktop/package.json`의 `demoLabel`, `shinip/js/analytics.js`와 `landing/analytics.js`의 `BUILD_VERSION`을 같이 맞춥니다(`node tests/logic.test.js`가 검사합니다).
+
 ## GitHub Pages로 올리기 (D98)
 
 공개 주소: **https://ga-eul.github.io/remnant_archive/** (커스텀 도메인은 쓰지 않습니다)

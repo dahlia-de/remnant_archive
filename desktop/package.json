@@ -1,7 +1,8 @@
 {
   "name": "remnant-archive-demo",
   "productName": "Remnant Archive Demo",
-  "version": "0.2.1",
+  "version": "0.3.0",
+  "demoLabel": "demov3",
   "description": "REMNANT ARCHIVE — CASE 01 데모 (Windows 앱)",
   "private": true,
   "main": "main.js",
