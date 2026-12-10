@@ -5,6 +5,10 @@ window.R01 = window.R01 || {};
   const L = (R.logic = {});
 
   const REQUIRED_7 = ['03A', '03B', '03C', '04A', '05A', '05C', '05D']; // R-20
+  /* 수색1에서 플레이어가 직접 열어야 하는 기록 (R-12와 같은 묶음). 조합 결과 카드는 포함하지 않는다 */
+  L.SEARCH1_CLUES = ['03A', '03B', '03C'];
+  L.search1Left = (s) => L.SEARCH1_CLUES.filter((k) => !L.has(s, k));
+  L.search1AllFound = (s) => L.search1Left(s).length === 0;
   const ORDER = ['A', 'B', 'C']; // R-13
   const SEARCH_STAGE = { '03': 1, '05': 2, '06': 3 };
 
@@ -14,9 +18,12 @@ window.R01 = window.R01 || {};
       game_started: true, resume_submitted: false, player_name: '',
       // 01 오프닝·입사 진행 (D35·D36): monologue → posting → resume → idcard → hired
       opening_step: 'monologue', player_avatar: null, id_card_issued: false,
-      // 02 인트라넷 (3단계): 래미 첫 안내 → 전임자 메시지 → 십자말풀이 → 보안코드 → 브리핑
+      // 02 인트라넷 (3단계): 래미 첫 안내 → 전임자 메시지 → 쪽지 → 보안코드 → 브리핑
       work_started_at: null, intranet_intro_done: false, predecessor_msg_read: false,
-      crossword_open: false, crossword_solved: [], briefing_done: false,
+      clue_note_open: false, briefing_done: false,
+      /* 래미 튜토리얼 (D100). 끝낸 안내만 저장한다 — 진행 중 새로고침하면 그 안내는 처음부터 다시 */
+      tut_intranet_done: false, tut_search1_done: false, tut_combo_done: false,
+      predecessor_msg_trashed: false,   // 래미가 전임자 메시지를 휴지통으로 옮겼는지 (옮긴 뒤에는 메신저함에 없다)
       rami_log: [],      // 래미 대사 기록 (R-18: 기록은 래미 AI 창)
       rami_events: [],   // 이미 나온 조사 중 래미 대사 (dialogue.md 3절, 각각 한 번)
       security_code_correct: false,
@@ -77,7 +84,9 @@ window.R01 = window.R01 || {};
       default: return false;
     }
   };
+  /* 화면을 옮길 때 남아 있는 래미 안내 오버레이를 걷는다 (심문 진입 등에서 오버레이가 남지 않게) */
   L.go = function (s, page) {
+    if (page !== s.page && R.tut && R.tut.running()) R.tut.stop();
     if (s.final_deduction_started || !L.canGo(s, page)) return false;
     if (page === '04') s.interview_page_started = true;
     if (page === '05') s.second_investigation_started = true;
@@ -143,25 +152,19 @@ window.R01 = window.R01 || {};
     s.predecessor_msg_read = true;
     return true;
   };
-  /* 보안 교육 자료(십자말풀이)는 전임자 메시지를 읽은 뒤 래미에게 물어 연다 (신입사원 스토리 순서) */
-  L.openCrossword = function (s) {
-    if (!on02(s) || !s.predecessor_msg_read || s.crossword_open) return false;
-    s.crossword_open = true;
+  /* 쪽지는 전임자 메시지를 읽은 뒤 래미에게 코드를 물어 연다 (신입사원 스토리 순서) */
+  L.openClueNote = function (s) {
+    if (!on02(s) || !s.predecessor_msg_read || s.clue_note_open) return false;
+    s.clue_note_open = true;
     return true;
   };
-  const norm = (t) => String(t || '').replace(/\s+/g, '').toUpperCase();
-  L.solveWord = function (s, i, input) {
-    const w = R.CROSSWORD.words[i];
-    if (!on02(s) || !s.crossword_open || !w || s.crossword_solved.includes(i)) return false;
-    if (norm(input) !== w.answer) return false;
-    s.crossword_solved.push(i);
-    return true;
-  };
-  L.crosswordDone = (s) => s.crossword_solved.length === R.CROSSWORD.words.length;
-  /* 보안코드 입력은 래미 AI 창의 보안 교육 자료에서 (R-11). 문항을 다 풀지 않아도 코드는 입력할 수 있다 */
+  /* 답 비교용 꼴: 공백·문장부호를 지우고 영문은 대문자로. 띄어쓰기나 마침표가 달라도 맞다고 본다 */
+  /* 답 맞추기: 대소문자·띄어쓰기·문장부호를 가리지 않는다. 전각으로 친 글자(ｎ)도 반각으로 바꿔서 본다 */
+  const norm = (t) => String(t || '').normalize('NFKC').replace(/[^0-9A-Za-z가-힣]/g, '').toUpperCase();
+  /* 보안코드 입력은 래미 AI 창의 쪽지에서 (R-11). 답은 코드를 대조표로 푼 문장 (D102) */
   L.submitCode = function (s, code) {
-    if (!on02(s) || !s.crossword_open || s.security_code_correct) return false;
-    const ok = norm(code) === R.CROSSWORD.code;
+    if (!on02(s) || !s.clue_note_open || s.security_code_correct) return false;
+    const ok = R.CLUE_NOTE.answers.some((a) => norm(a) === norm(code));
     if (ok) s.security_code_correct = true;
     return ok;
   };

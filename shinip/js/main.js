@@ -3,7 +3,8 @@
      shinip/index.html?mode=new       → 진행 칸만 비우고 새로 시작 (status: in_progress)
      shinip/index.html?mode=continue  → 저장된 진행 복원
      (주소에 mode가 없으면 저장이 있으면 복원, 없으면 새로 시작)
-   ?dev=1 을 붙이면 개발용 패널이 나온다 (연결 성공 상태를 바로 켜서 엔딩 판정을 확인하는 용도). */
+   ?dev=1 을 붙이면 개발용 패널이 나온다 (연결 성공 상태를 바로 켜서 엔딩 판정을 확인하는 용도).
+   dev 는 그 판에서만 쓰고 주소에서 지운다 — 한 번 붙은 뒤 새로고침할 때마다 계속 따라다니지 않게. */
 window.R01 = window.R01 || {};
 (function (R) {
   /* 허브 주소. 저장소에서는 인트로 파일 이름이 `index (1).html`이다. 배포할 때 '../index.html'로 바꾼다. */
@@ -49,9 +50,9 @@ window.R01 = window.R01 || {};
       S.saveCase(state);
     }
     if (state.ending_evaluation && state.page !== 'collection') state.page = 'collection'; // R-82
-    // 새로고침했을 때 ?mode=new 가 다시 적용되지 않도록 주소에서 지운다
-    if (mode) {
-      params.delete('mode'); params.delete('save');
+    // 새로고침했을 때 ?mode=new 가 다시 적용되지 않도록 주소에서 지운다 (?dev=1 도 남기지 않는다)
+    if (mode || params.has('dev')) {
+      params.delete('mode'); params.delete('save'); params.delete('dev');
       const q = params.toString();
       try { history.replaceState(null, '', location.pathname + (q ? '?' + q : '')); } catch (e) { /* file:// 등 */ }
     }

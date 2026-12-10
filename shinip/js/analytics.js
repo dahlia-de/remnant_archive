@@ -20,7 +20,7 @@ window.R01 = window.R01 || {};
   const API_KEY = '23a8ee45f609a453810e946cb19712e6';
   const SDK_URL = 'https://cdn.amplitude.com/libs/analytics-browser-2.17.0-min.js.gz';
   const CASE_ID = 'present-01';
-  const BUILD_VERSION = '0.2.1';     // desktop/package.json 의 version 과 같게 유지한다 (tests/logic.test.js 가 검사)
+  const BUILD_VERSION = 'demov3';     // desktop/package.json 의 demoLabel 과 같게 유지한다 (tests/logic.test.js 가 검사)
   const MAX_PENDING = 20;            // SDK를 기다리는 사이 쌓아 두는 이벤트 수
 
   let phase = 'idle';                // idle → loading → ready / off

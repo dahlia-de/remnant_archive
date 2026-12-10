@@ -53,7 +53,7 @@ R01.SFX = {
   5:  { file: 'intranet-tab.mp3', vol: 1.80, gap: 80, at: '인트라넷 상단 탭 전환' },                  // 원본이 작아 +5.1dB 증폭 (피크 -15.7dBFS)
   6:  { file: 'messenger-alert.mp3', vol: 1.00, gap: 1000, at: '메신저 알림(래미 소개가 끝나 RA-H 메시지 점이 켜질 때)' },
   7:  { file: 'message-open.mp3', vol: 0.25, gap: 150, at: '메신저 대화방 열기' },
-  8:  { file: 'select-beep.mp3', vol: 1.00, gap: 80, at: '보안 교육 자료 가로 답 맞힘(보안키 입력)' },
+  8:  { file: 'select-beep.mp3', vol: 1.00, gap: 80, at: '래미가 주워 온 쪽지를 펼칠 때 (D102)' },
   9:  { file: 'auth-success.mp3', vol: 1.40, gap: 300, at: '보안코드 인증 성공' },                    // 원본이 작아 +2.9dB 증폭 (피크 -19.2dBFS)
   10: { file: 'fail-beep.mp3', vol: 1.00, gap: 300, at: '보안코드 인증 실패' },
   11: { file: 'rami-next.mp3', vol: 0.80, gap: 0, at: '래미 대화창을 눌러 다음 대사로 넘기거나 마지막 대사를 닫을 때(첫 대사가 뜰 때는 없음). 앞의 소리는 끊고 처음부터' },  // D86 자주 울리는 소리라 0.80
@@ -66,7 +66,7 @@ R01.SFX = {
   19: { file: 'question-select.mp3', vol: 0.25, gap: 100, at: '심문 질문 선택' },
   20: { file: 'record-new.mp3', vol: 1.00, gap: 250, delay: 200, at: '심문 새 진술 기록 저장(질문 선택 직후)' },
   22: { file: 'card-place.mp3', vol: 2.50, gap: 80, at: 'My Archive 조합 칸에 카드 놓기([+]·끌어 놓기)' },  // 원본이 작아 +8dB 증폭 (피크 -13.6dBFS)
-  23: { file: 'combo-fail.mp3', vol: 0.45, gap: 250, at: 'My Archive 조합 실패 · 십자말풀이 오답 (D93)' },                    // 성공음보다 커지지 않게 0.65 → 0.45
+  23: { file: 'combo-fail.mp3', vol: 0.45, gap: 250, at: 'My Archive 조합 실패' },                    // 성공음보다 커지지 않게 0.65 → 0.45
   24: { file: 'combo-success.mp3', vol: 1.00, gap: 250, at: 'My Archive 조합 성공' },
   25: { file: 'record-new.mp3', vol: 1.00, gap: 250, delay: 450, at: 'My Archive NEW 카드 생성(조합 성공음 뒤)' },
   26: { file: 'rami-warning-glitch.mp3', vol: 0.10, gap: 3000, clip: { hold: 1.26, fade: 0.54 }, at: '제한구역 첫 진입: 노이즈 화면과 함께 시작, 노이즈가 흐려지는 1.26초부터 페이드아웃해 노이즈가 사라지는 1.8초에 끝' },  // 피크 +1.4dBFS → 0.10 (피크 -18.6dBFS). 노이즈 길이는 css .glitch-over 1.8s (D87)

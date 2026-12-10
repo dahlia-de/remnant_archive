@@ -60,7 +60,7 @@ button,input{font:inherit;color:inherit}
 
 /* 단계 라벨·안내 문구 (수색·심문 공통) */
 .step{font-size:11px;letter-spacing:.24em;color:var(--accent)}
-.guide{font-size:14px;color:var(--muted);margin-top:-6px}
+.guide{font-size:14px;line-height:1.65;color:var(--muted);margin-top:-6px}
 .map-wrap{display:flex;flex-direction:column;gap:8px}
 .map-bar{display:flex;align-items:baseline;gap:12px;font-size:13px;color:var(--muted)}
 .map-bar .mono{color:var(--accent);letter-spacing:.2em;font-size:11px}
@@ -225,6 +225,43 @@ button,input{font:inherit;color:inherit}
 /* 장소 조사 도면 (D73): 3:1 도면 + 이미지 기준 % 좌표의 클릭 영역. 좁은 화면은 가로 스크롤 + 아래 버튼 목록 */
 .plan-scroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;border:1px solid #2a3c5e;border-radius:6px;background:#050d14}
 .plan{position:relative;aspect-ratio:3 / 1;width:100%}
+
+/* ---------- 수색 중 래미 말풍선 (시안: 래미/래미대화.png) ----------
+   도면·약도 오른쪽 위에 겹쳐 놓는다. 틀·래미 그림에는 투명 여백이 넓어서, 그 여백이 아래 클릭을 막지 않도록
+   말풍선 전체는 pointer-events:none 으로 두고 대사 판과 [조금만 더]만 누를 수 있게 한다 */
+.rami-bb{position:absolute;z-index:6;display:flex;align-items:flex-start;gap:2px;pointer-events:none}
+/* at-map: 도면·약도 오른쪽 위. 래미가 오른쪽에 서서 왼쪽 아래를 가리킨다 */
+.rami-bb.at-map{right:1.5%;top:3%}
+/* at-goal: 도면 밖, 수색 목표 줄 오른쪽. 래미가 왼쪽에 서서 왼쪽 위(목표 줄)를 가리킨다.
+   장소 제목과 [← 장소 목록] 사이의 빈 자리에 들어간다 */
+.rami-bb.at-goal{left:30%;top:28%;flex-direction:row-reverse}
+.rami-bb.at-goal .rami-bb-box{width:clamp(190px,21vw,250px)}
+.rami-bb.at-goal .rami-bb-face{width:clamp(84px,9vw,118px);margin-top:12%}
+/* 수색 머리줄: 제목(1차 수색)과 목표 줄을 띄운다 — 래미가 목표 줄을 가리킬 때 제목에 겹치지 않게 */
+.search-head{position:relative}
+.search-head h2{margin:4px 0 0}
+.search-head .guide{margin-top:14px}
+/* 원본 926×768 중 틀 부분(실측 x 70~855, y 188~579)만 보이도록 잘라 쓴다 */
+.rami-bb-box{position:relative;flex:none;width:clamp(230px,24vw,300px);aspect-ratio:786 / 392;overflow:hidden}
+/* 그림의 민트가 게임 강조색(--accent #3fb68b)보다 밝아서 한 단계 낮춰 화면에 묻어나게 한다 */
+.rami-bb-frame{position:absolute;left:-8.91%;top:-47.96%;width:117.81%;height:195.92%;
+  background:no-repeat center/100% 100%;filter:brightness(.78) saturate(1.1) drop-shadow(0 2px 8px rgba(0,0,0,.65))}
+/* 틀 그림은 선만 있고 속이 비어 있어 도면 위에서는 글자가 묻힌다. 선 안쪽에만 어두운 바탕을 깐다.
+   이 판을 누르면 닫힌다 (틀 안쪽 빈 영역 실측: 가로 3~94%, 세로 23~80%) */
+.rami-bb-fill{position:absolute;left:3.5%;top:23.5%;width:90%;height:55%;border-radius:4px;pointer-events:auto;
+  padding:0;border:0;cursor:pointer;background:rgba(10,14,18,.94);box-shadow:inset 0 0 0 1px rgba(63,182,139,.2)}
+.rami-bb-fill:hover{background:rgba(16,22,28,.96);box-shadow:inset 0 0 0 1px rgba(63,182,139,.4)}
+.rami-bb-fill:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.rami-bb-text{position:absolute;left:6%;top:25%;width:78%;margin:0;
+  font-size:clamp(11px,1.05vw,12.5px);line-height:1.5;color:var(--text);word-break:keep-all}
+/* 게임의 다른 버튼과 같은 가는 선 모양 */
+.rami-bb-more{position:absolute;left:6%;top:61%;pointer-events:auto;padding:2px 9px;font:inherit;
+  font-size:clamp(10px,.95vw,11.5px);color:var(--accent);background:rgba(63,182,139,.1);
+  border:1px solid rgba(63,182,139,.5);border-radius:4px;cursor:pointer}
+.rami-bb-more:hover,.rami-bb-more:focus-visible{background:rgba(63,182,139,.22);outline:none}
+/* 그림자를 깔아 화면 위에 떠 있지 않고 얹혀 보이게 한다 */
+.rami-bb-face{flex:none;width:clamp(105px,11vw,150px);aspect-ratio:1;margin-top:-3%;
+  background:no-repeat center/contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
 .plan-img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none;pointer-events:none}
 .hot{position:absolute;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;cursor:pointer;transition:border-color .2s,background .2s,box-shadow .2s}
 .hot::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--neon);opacity:.85;animation:hotPulse 2.4s ease-out infinite}
@@ -568,6 +605,27 @@ button,input{font:inherit;color:inherit}
 .msgr-room-name{font-weight:700;font-size:14px}
 .msgr-label{font-size:10px;letter-spacing:.06em;color:#7a7f9e}
 .msgr-room.pinned .msgr-label{color:var(--neon)}
+/* 휴지통에 들어간 쪽지 — 지워진 항목으로 보이게 흐리고, 이름에 줄을 긋는다 */
+.msgr-room.trashed{background:none;opacity:.72}
+.msgr-room.trashed .msgr-room-name{text-decoration:line-through;text-decoration-color:rgba(255,255,255,.35)}
+.msgr-room.trashed .msgr-label{color:#8b91ad}
+.msgr-room.trashed.on{opacity:1;background:rgba(46,230,214,.1)}
+/* 래미가 치울 때: 쪽지가 위(탭 쪽)로 쑥 빨려 들어가고 자리가 접힌다 */
+.msgr-room.leaving{pointer-events:none;overflow:hidden;animation:msgrLeave .5s cubic-bezier(.45,0,.3,1) forwards}
+@keyframes msgrLeave{
+  0%{transform:translate(0,0) scale(1);opacity:1;max-height:76px}
+  55%{transform:translate(-14px,-26px) scale(.9);opacity:.45;max-height:76px}
+  100%{transform:translate(-22px,-44px) scale(.72);opacity:0;max-height:0;padding-top:0;padding-bottom:0;border-bottom-width:0}
+}
+/* 쪽지가 떨어진 직후 [휴지통] 탭이 한 번 반짝인다 */
+.msgr-tabs button.tab-trash{position:relative}
+.msgr-tabs button.tab-trash .dot{position:absolute;top:5px;right:calc(50% - 26px)}
+.msgr-tabs button.landed{color:#fff;animation:tabLand .55s ease-out 2}
+@keyframes tabLand{0%{transform:translateY(0)}30%{transform:translateY(3px);color:var(--neon)}100%{transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){
+  .msgr-room.leaving{animation-duration:.01s}
+  .msgr-tabs button.landed{animation:none}
+}
 .msgr-preview{font-size:12px;color:#8b91ad;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .msgr-room .dot{position:static;flex:none;width:8px;height:8px}
 
@@ -647,19 +705,24 @@ button,input{font:inherit;color:inherit}
 .rami-log summary{cursor:pointer;color:var(--muted);font-size:13px}
 .rami-log ul{list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:13px;color:#c9d6e0}
 
-/* 십자말풀이 */
-.cw{--cw:28px;border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
-.cw-title{font-weight:700;color:var(--accent);font-size:14px}
-.cw-grid{display:grid;gap:3px}
-.cw-num{font-size:10px;color:var(--muted);display:flex;align-items:center;justify-content:center}
-.cw-cell{width:100%;aspect-ratio:1 / 1;border:1px solid #4a5a70;background:#0b1838;display:flex;align-items:center;justify-content:center;font-size:14px}
-.cw-cell.star{border-color:var(--neon);background:rgba(46,230,214,.12);color:var(--neon)}
-.cw-blank{width:100%;aspect-ratio:1 / 1}
-.cw-clues{list-style:none;display:flex;flex-direction:column;gap:10px;font-size:13px}
-.cw-clues li.done{opacity:.75}
-.cw-in{max-width:150px;padding:6px 10px}
-.cw-note{font-size:13px;font-weight:700;color:var(--neon)}
-.cw-warn{margin-top:6px;font-size:12px;color:#ff8a8a}
+/* 래미가 주워 온 쪽지 (D102): 대조표 그림 한 장 + 복원 문장 입력칸 */
+.note{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:rgba(0,0,0,.25)}
+.note-found{font-size:11px;letter-spacing:.06em;color:var(--neon)}
+.note-img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid rgba(46,230,214,.25)}
+.note-hint{font-size:12px;color:#8b91ad}
+.note-in{flex:1;min-width:0;padding:6px 10px}
+.note-img{cursor:zoom-in}
+.note-zoom-tip{font-size:11px;color:#6f7591;text-align:center;margin:-4px 0 0}
+/* 쪽지 크게 보기 */
+.note-zoom{position:fixed;inset:0;z-index:70;background:rgba(2,6,14,.82);display:flex;align-items:center;justify-content:center;padding:28px;
+  animation:noteZoomIn .18s ease-out both}
+@keyframes noteZoomIn{from{opacity:0}to{opacity:1}}
+.note-zoom-in{position:relative;max-width:min(760px,86vw);max-height:92vh}
+.note-zoom-in img{display:block;width:100%;height:auto;max-height:92vh;object-fit:contain;border-radius:12px;border:1px solid rgba(46,230,214,.35);
+  box-shadow:0 18px 60px rgba(0,0,0,.6)}
+.note-zoom-x{position:absolute;top:-14px;right:-14px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#0c1120;color:#fff;
+  font-size:20px;line-height:1;cursor:pointer}
+.note-zoom-x:hover,.note-zoom-x:focus-visible{outline:none;border-color:var(--neon);color:var(--neon)}
 
 /* 개발용 패널 (?dev=1) */
 .dev{position:fixed;left:12px;bottom:12px;z-index:50;width:220px;background:#1c1206;border:1px solid #6b4a12;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:12px}
@@ -720,7 +783,7 @@ body.reduced *,body.reduced *::before,body.reduced *::after{animation:none!impor
 .rami-input input{flex:1;height:46px;border:1.5px solid #c9d1d9;border-radius:16px;background:none;padding:0 16px;color:#e6edf3}
 .rami-input input::placeholder{color:#8b949e}
 .rami-send{display:flex;align-items:center;justify-content:center;width:62px;height:46px;border-radius:14px;background:#5ee0a8;color:#16294d;font-size:20px;opacity:.6}
-.rami-card .cw{background:rgba(255,255,255,.03)}
+.rami-card .sec{background:rgba(255,255,255,.03)}
 @media (max-width:560px){.in-over.side:has(.rami-card){padding:0 10px 10px}.rami-name{font-size:28px}}
 
 /* ---------- 메신저 말풍선 (사내 메신저 대화창.png 시안) ---------- */

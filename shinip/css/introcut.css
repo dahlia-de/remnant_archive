@@ -1,0 +1,159 @@
+/* 인트로 컷신 전용. base.css 와 섞지 않는다 (허브에서도 이 파일만 불러 쓴다).
+   자막 박스가 컷 모서리에 있으므로 두 가지를 지킨다.
+     1) 본 그림은 늘 컷 전체가 보이게 맞춘다(contain). 남는 여백은 흐린 배경으로 채운다.
+     2) 확대·이동은 최대 1.05배 / ±1.2% 로 묶는다. 그 이상 키우면 자막이 잘린다. */
+
+html.ic-lock, html.ic-lock body { overflow: hidden; }
+
+.ic-root{
+  position:fixed; inset:0; z-index:2147483000; overflow:hidden;
+  background:#000; cursor:pointer; user-select:none;
+  font-family:'Noto Sans KR','Noto Sans',system-ui,sans-serif;
+  opacity:1; transition:opacity .45s ease;
+}
+.ic-root.ic-out{ opacity:0; pointer-events:none; }
+
+/* ---- 컷 한 장 ---- */
+.ic-shot{ position:absolute; inset:0; opacity:0; transition:opacity var(--ic-t,800ms) ease; }
+.ic-shot.is-on{ opacity:1; }
+
+/* 남는 여백 — 같은 컷을 크게 확대해 흐리고 어둡게 */
+.ic-fill{
+  position:absolute; inset:0; background-repeat:no-repeat; background-size:cover;
+  filter:blur(34px) brightness(.34) saturate(.85); transform:scale(1.16);
+}
+
+.ic-stage{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+
+/* 컷 전체가 보이는 크기 = 가로·세로 중 작은 쪽에 맞춘다 (--ic-h 는 재생기가 넣어 준다) */
+.ic-frame{
+  position:relative; overflow:hidden;
+  width:min(100%, calc(var(--ic-h, 100vh) * var(--arn, 1.78)));
+  will-change:transform, filter;
+}
+.ic-img{ position:absolute; left:0; width:100%; display:block; }
+
+/* ---- 컷별 연출 ----
+   【자막을 지키는 규칙】 확대 배율(scale)은 1.00을 절대 넘기지 않는다.
+   1.00 = 컷 전체가 보이는 크기이므로, 1.00 이하에서는 자막이 잘릴 수가 없다.
+   (컷6처럼 자막 박스가 모서리에 바짝 붙은 컷이 있어서 1.04만 돼도 글자가 날아간다.)
+   그래서 '확대'는 0.96 → 1.00 으로, '축소'는 1.00 → 0.96 으로 준다.
+   눈에는 똑같이 확대·축소로 보이고, 줄어든 만큼은 뒤의 흐린 배경이 메운다.
+   이동도 같은 이유로 축소된 상태에서만 준다. */
+
+/* 컷1 검은 화면에서 밝아지며 살짝 축소 */
+@keyframes icFadeZoomOut{ from{opacity:0;transform:scale(1)} 14%{opacity:1} to{opacity:1;transform:scale(.963)} }
+.fx-fadeZoomOut{ animation:icFadeZoomOut 6.4s ease-out both; }
+
+/* 컷2 왼쪽 → 오른쪽 (로봇 쪽에서 밀려난 사람들 쪽으로) */
+@keyframes icPanRight{ from{transform:scale(.965) translateX(-1.6%)} to{transform:scale(.965) translateX(1.6%)} }
+.fx-panRight{ animation:icPanRight 6.4s linear both; }
+
+/* 컷3 잠깐 어두워졌다가 골목 안쪽으로 확대 */
+@keyframes icDipZoomIn{ from{filter:brightness(.2);transform:scale(.962)} 20%{filter:brightness(1)} to{filter:brightness(1);transform:scale(1)} }
+.fx-dipZoomIn{ animation:icDipZoomIn 6.2s ease-out both; }
+
+/* 컷4 확대 + 포스터 쪽 청록 빛이 한 번 번짐 */
+@keyframes icZoomInGlow{ from{transform:scale(.962)} to{transform:scale(1)} }
+.fx-zoomInGlow{ animation:icZoomInGlow 6.6s ease-out both; }
+.fx-zoomInGlow::after{
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(circle at 56% 44%, rgba(63,214,178,.5), rgba(63,214,178,0) 46%);
+  opacity:0; animation:icGlow 2.6s ease-out .9s both;
+}
+@keyframes icGlow{ 0%{opacity:0} 35%{opacity:.85} 100%{opacity:0} }
+
+/* 컷5 아래 → 위 (거대한 회사를 올려다봄) */
+@keyframes icPanUp{ from{transform:scale(.965) translateY(1.6%)} to{transform:scale(.965) translateY(-1.6%)} }
+.fx-panUp{ animation:icPanUp 5.8s linear both; }
+
+/* 컷6 흐릿하게 시작해 초점이 맞으며 빠르게 살짝 확대 (사원증 클로즈업) */
+@keyframes icFocusIn{ from{filter:blur(15px);transform:scale(.972)} 55%{filter:blur(0)} to{filter:blur(0);transform:scale(1)} }
+.fx-focusIn{ animation:icFocusIn 2.6s cubic-bezier(.2,.75,.2,1) both; }
+
+/* 컷7 거의 움직이지 않음 (폭풍 전 고요) */
+@keyframes icDriftSlow{ from{transform:scale(.986)} to{transform:scale(1)} }
+.fx-driftSlow{ animation:icDriftSlow 9.5s linear both; }
+
+/* 컷8 짧은 흔들림 + 빨간 빛 깜빡임. 흔들림도 줄어든 상태에서만 준다 */
+@keyframes icShake{
+  0%,100%{transform:scale(.978) translate(0,0)} 15%{transform:scale(.978) translate(-5px,2px)}
+  30%{transform:scale(.978) translate(4px,-3px)} 45%{transform:scale(.978) translate(-3px,-2px)}
+  60%{transform:scale(.978) translate(3px,2px)} 75%{transform:scale(.978) translate(-2px,1px)}
+}
+.fx-glitchRed{ animation:icShake .46s steps(2,end) 2 both; }
+.fx-glitchRed::after{
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:rgba(255,40,56,.34); mix-blend-mode:screen;
+  opacity:0; animation:icRed 2.2s steps(1,end) 2 both;
+}
+@keyframes icRed{ 0%,100%{opacity:0} 5%{opacity:.55} 9%{opacity:0} 17%{opacity:.35} 21%{opacity:0} }
+
+/* 엔딩A 완전 암전 후 천천히 */
+@keyframes icSlowFade{ from{opacity:0} to{opacity:1} }
+.fx-slowFade{ animation:icSlowFade 2.9s ease-in both; }
+
+/* 엔딩B 짧은 글리치 후 등장, 그대로 멈춤 */
+@keyframes icTitleGlitch{
+  0%{opacity:0;transform:scale(.99) translateX(-9px)} 8%{opacity:1;transform:scale(.99) translateX(7px)}
+  16%{transform:scale(.995) translateX(-4px)} 24%{transform:scale(1) translateX(0)} 100%{opacity:1;transform:scale(1) translateX(0)}
+}
+.fx-titleGlitch{ animation:icTitleGlitch 1s steps(3,end) both; }
+
+/* 컷 전환 글리치 (컷7→8, 엔딩A→B) */
+.ic-root.ic-glitching::before{
+  content:''; position:absolute; inset:0; z-index:5; pointer-events:none;
+  background:repeating-linear-gradient(0deg, rgba(190,255,240,.09) 0 2px, transparent 2px 5px);
+  animation:icScan .42s steps(5,end);
+}
+@keyframes icScan{ 0%{transform:translateY(-12px);opacity:1} 100%{transform:translateY(12px);opacity:0} }
+
+/* ---- 조작 UI ---- */
+.ic-skip{
+  position:absolute; top:clamp(12px,2.2vh,22px); right:clamp(12px,1.6vw,24px); z-index:10;
+  padding:7px 14px; cursor:pointer; font:inherit; font-size:clamp(11px,1.05vw,13px); letter-spacing:.04em;
+  color:rgba(228,245,240,.82); background:rgba(8,12,14,.55); border:1px solid rgba(150,220,205,.3);
+  border-radius:999px; transition:background .2s, color .2s, border-color .2s;
+}
+.ic-skip:hover,.ic-skip:focus-visible{ color:#eafff8; background:rgba(16,26,28,.8); border-color:rgba(63,214,178,.6); outline:none; }
+
+.ic-dots{ position:absolute; left:0; right:0; bottom:clamp(12px,2.4vh,24px); z-index:10;
+  display:flex; gap:6px; justify-content:center; pointer-events:none; }
+.ic-dot{ width:clamp(16px,2.2vw,30px); height:3px; border-radius:2px;
+  background:rgba(226,245,240,.2); transition:background .35s ease; }
+.ic-dot.on{ background:rgba(63,214,178,.92); }
+
+.ic-go{
+  position:absolute; left:50%; bottom:clamp(44px,8vh,86px); transform:translateX(-50%); z-index:10;
+  padding:11px 30px; cursor:pointer; font:inherit; font-size:clamp(13px,1.3vw,16px); font-weight:700; letter-spacing:.06em;
+  color:#04110e; background:rgba(63,214,178,.94); border:0; border-radius:999px;
+  box-shadow:0 6px 26px rgba(63,214,178,.3);
+  opacity:0; pointer-events:none; transition:opacity .6s ease, transform .2s ease;
+}
+.ic-go.on{ opacity:1; pointer-events:auto; }
+.ic-go:hover{ transform:translateX(-50%) translateY(-2px); }
+
+.ic-load{ position:absolute; inset:0; margin:0; display:flex; align-items:center; justify-content:center;
+  color:rgba(120,210,190,.75); font:500 12px/1.6 'JetBrains Mono',monospace; letter-spacing:.34em;
+  animation:icPulse 1.3s ease-in-out infinite; }
+@keyframes icPulse{ 0%,100%{opacity:.45} 50%{opacity:1} }
+
+/* ---- 동작 줄이기: 확대·이동·글리치·흔들림을 모두 끄고 단순 페이드만 ---- */
+.ic-reduce .ic-frame{ animation:none !important; transform:none !important; filter:none !important; }
+.ic-reduce .ic-frame::after{ display:none !important; }
+.ic-reduce .ic-fill{ transform:none; }
+.ic-reduce.ic-glitching::before{ display:none; }
+@media (prefers-reduced-motion:reduce){
+  .ic-frame{ animation:none !important; transform:none !important; filter:none !important; }
+  .ic-frame::after{ display:none !important; }
+  .ic-root.ic-glitching::before{ display:none; }
+}
+
+/* ---- 좁은 화면: PC 전용 게임이라 맞추진 않고, 깨지지만 않게 (D80) ---- */
+@media (max-width:620px){
+  .ic-skip{ padding:6px 11px; }
+  .ic-go{ bottom:40px; padding:10px 22px; }
+}
+
+/* 인트로 컷신 1부가 덮는 동안의 빈 바탕 (컷신이 화면 전체를 가린다) */
+.scene-blank{background:#000}

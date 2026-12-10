@@ -25,15 +25,29 @@ function playTo06(opts = {}) {
   ok(!L.go(s, '02'), '사원증 전 02 이동 불가');
   ok(!L.issueIdCard(s, 9) && L.issueIdCard(s, 2) && s.player_avatar === 2 && s.opening_step === 'hired', '사원증 발급');
   ok(L.go(s, '02'), '02 이동');
-  ok(!L.readPredecessor(s) && !L.openCrossword(s), '래미 첫 안내 전 메신저·퍼즐 불가');
-  ok(L.finishIntro(s) && !L.openCrossword(s), '래미 첫 안내 끝, 전임자 메시지 전 퍼즐 불가');
-  ok(!L.submitCode(s, 'remain'), '퍼즐을 열기 전 코드 입력 불가 (R-11)');
-  ok(L.readPredecessor(s) && L.openCrossword(s), '전임자 메시지 → 보안 교육 자료');
-  ok(!L.solveWord(s, 0, 'recor') && L.solveWord(s, 0, ' re cord ') && !L.solveWord(s, 0, 'RECORD'), '십자말풀이 정답 판정');
-  R.CROSSWORD.words.forEach((w, i) => L.solveWord(s, i, w.answer));
-  ok(L.crosswordDone(s), '6문항 완료');
-  ok(R.CROSSWORD.words.map((w) => w.answer[w.star]).join('') === 'REMAIN', '★ 글자 = REMAIN');
-  ok(!L.submitCode(s, 'remainx') && L.submitCode(s, 'remain'), 'REMAIN 판정');
+  ok(!L.readPredecessor(s) && !L.openClueNote(s), '래미 첫 안내 전 메신저·쪽지 불가');
+  ok(L.finishIntro(s) && !L.openClueNote(s), '래미 첫 안내 끝, 전임자 메시지 전 쪽지 불가');
+  ok(!L.submitCode(s, R.CLUE_NOTE.code), '쪽지를 열기 전 코드 입력 불가 (R-11)');
+  ok(L.readPredecessor(s) && L.openClueNote(s), '전임자 메시지 → 래미가 주워 온 쪽지');
+  /* D102 래미가 주워 온 쪽지: 전임자 코드를 대조표로 바꾸면 회사 신조가 나온다 */
+  ok(!L.submitCode(s, 'nothing is lost'), '틀린 답은 통과하지 않음');
+  ok(!L.submitCode(s, 'nothing is ever'), '모자란 답도 통과하지 않음');
+  ok(L.submitCode(s, ' nothing is ever lost. '), '모두 소문자로 적어도 통과 (띄어쓰기·마침표도 무시)');
+  ok(!s.clue_note_open === false && s.security_code_correct, '보안코드 통과');
+  {
+    const variants = ['nothing is ever lost', 'NOTHING is EVER lost', 'Nothing Is Ever Lost', 'nothingiseverlost', 'ｎothing is ever lost', '기록은 사라지지 않습니다.'];
+    const bad = variants.filter((v) => { const t = L.newState(); t.page = '02'; t.clue_note_open = true; return !L.submitCode(t, v); });
+    ok(bad.length === 0, '소문자·대문자 섞임·전각·한글 답을 모두 받는다' + (bad.length ? ' — ' + bad.join(' / ') : ''));
+  }
+  /* D102 쪽지 한 장 — 전임자 코드와 대조표 그림이 짝이 맞는지 */
+  {
+    const lines = R.MESSENGER.predecessor.lines.map((l) => (typeof l === 'string' ? l : l.text)).join(' ');
+    ok(/K7 · M3 · N6 · D9/.test(lines), '전임자 메시지에 코드 네 개가 순서대로 있다');
+    ok(/래미를 찾아/.test(lines), '전임자 메시지가 래미를 가리킨다');
+    ok(R.CLUE_NOTE.code === 'NOTHING IS EVER LOST', '코드를 풀면 회사 신조가 나온다');
+    ok(fs.existsSync(path.join(dir, R.ASSETS[R.CLUE_NOTE.img])), '쪽지 그림 파일이 있다');
+    ok(fs.readFileSync(path.join(dir, 'js/intranet.js'), 'utf8').includes('R.ASSETS[CN.img]'), '쪽지 화면이 그림을 쓴다');
+  }
   ok(!L.go(s, '03'), '브리핑 전 03 이동 불가');
   ok(L.finishBriefing(s), '브리핑 끝');
   ok(L.workClock({ work_started_at: 1000 }, 1000 + 75 * 60000) === '10:15', '근무 시각 09:00 + 경과');
@@ -422,7 +436,7 @@ ok(!/실험용|TEMP/.test(all.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(
   const hubP = path.join(dir, '..', 'index (1).html');
   if (fs.existsSync(hubP)) {
     const hub = fs.readFileSync(hubP, 'utf8');
-    ok(hub.includes('src="shinip/data/sfx.js"') && hub.includes('src="shinip/js/sound.js"'), 'D83 허브에서 효과음 불러옴');
+    ok(/src="shinip\/data\/sfx\.js(\?v=\d+)?"/.test(hub) && /src="shinip\/js\/sound\.js(\?v=\d+)?"/.test(hub), 'D83 허브에서 효과음 불러옴');
     ok(/SND\.setOn\(S\.sound\)/.test(hub) && /SND\.play\(1\)/.test(hub), 'D83 허브 소리 버튼·1번 연결');
     ok(!/SND\.play\(2\)/.test(hub) && !/addEventListener\('mouseenter'/.test(hub), 'D94 허브 메뉴 이동(↑↓·마우스)에는 소리 없음');
     // D96 유출된 기억: 엔딩 1개 이상이면 열림, CASE_01 열람 + CASE_02·03 잠금 카드(사진) + CASE_04·05 ‘복구 중’ 잠금
@@ -513,7 +527,7 @@ ok(L.clue('06DE').name === '계정 이력 및 시스템 감사 로그', 'D85 06-
   const la = fs.readFileSync(path.join(dir, '..', 'landing', 'analytics.js'), 'utf8');
   const gameHtml = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   const landHtml = fs.readFileSync(path.join(dir, '..', 'landing', 'index.html'), 'utf8');
-  const ver = JSON.parse(fs.readFileSync(path.join(dir, '..', 'desktop', 'package.json'), 'utf8')).version;
+  const ver = JSON.parse(fs.readFileSync(path.join(dir, '..', 'desktop', 'package.json'), 'utf8')).demoLabel;   // 데모 이름 (demov3)
   const noComment = (t) => t.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
 
   ok(!/player_name|player_avatar|\bmemo\b/.test(noComment(ga) + noComment(la)), '전송 코드에 이름·아바타·메모 없음');
@@ -521,8 +535,8 @@ ok(L.clue('06DE').name === '계정 이력 및 시스템 감사 로그', 'D85 06-
     .forEach((e) => ok(ga.includes(`'${e}'`), '게임 이벤트 ' + e));
   ['landing_view', 'demo_cta_click'].forEach((e) => ok(la.includes(`'${e}'`), '랜딩 이벤트 ' + e));
   ok(ga.includes(`BUILD_VERSION = '${ver}'`) && la.includes(`BUILD_VERSION = '${ver}'`),
-    `build_version = desktop/package.json version (${ver})`);
-  ok(/<script src="js\/analytics\.js">/.test(gameHtml), '게임이 js/analytics.js 를 불러옴');
+    `build_version = desktop/package.json demoLabel (${ver})`);
+  ok(/<script src="js\/analytics\.js(\?v=\d+)?">/.test(gameHtml), '게임이 js/analytics.js 를 불러옴');
   ok(/<script src="analytics\.js">/.test(landHtml), '랜딩이 analytics.js 를 불러옴');
   ok(['topbar', 'hero', 'info'].every((loc) => landHtml.includes(`data-cta="${loc}"`)), '랜딩 플레이 버튼 3곳에 cta_location');
   ok(/aria-disabled'\) === 'true'\) return;/.test(la), '잠긴 버튼에서는 demo_cta_click 보내지 않음');
@@ -532,6 +546,70 @@ ok(L.clue('06DE').name === '계정 이력 및 시스템 감사 로그', 'D85 06-
   S.saveCase(Object.assign(s0, { playthrough_id: 'pt-test', analytics_sent: { game_start: true } }));
   const back = S.loadCase();
   ok(back.playthrough_id === 'pt-test' && back.analytics_sent.game_start === true, '새로고침·이어하기에 판 번호·기록 상태 유지');
+}
+
+/* ── 래미 튜토리얼 (D100): 단계 데이터·휴지통·오버레이 ── */
+{
+  const rd = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const tutData = rd('data/tutorial.js');
+  const tutJs = rd('js/tutorial.js');
+  const tutCss = rd('css/tutorial.css');
+  const tutHtml = rd('index.html');
+  const ran = rd('data/intranet.js');
+  const inj = rd('js/intranet.js');
+  const lg = rd('js/logic.js');
+
+  ok(/<script src="data\/tutorial\.js(\?v=\d+)?">/.test(tutHtml), '게임이 data/tutorial.js 를 불러옴');
+  ok(/<script src="js\/tutorial\.js(\?v=\d+)?">/.test(tutHtml), '게임이 js/tutorial.js 를 불러옴');
+  ok(/href="css\/tutorial\.css(\?v=\d+)?"/.test(tutHtml), '게임이 css/tutorial.css 를 불러옴');
+
+  ['intranet', 'search1', 'combo'].forEach((k) => ok(tutData.includes(k + ': ['), '튜토리얼 ' + k + ' 단계가 있음'));
+  ok(tutData.includes('03A') && tutData.includes('03B'), 'C01 조합 안내가 03A·03B 를 가리킴');
+  ok(tutData.includes('.combo-run'), '조합하기 버튼 선택자가 있음');
+  ok(tutData.includes('.tab-combo'), '단서 조합 탭 선택자가 있음');
+
+  /* 사용자 확정 ④: 대사는 화면 버튼과 같은 이름으로 */
+  ok(ran.includes('[조합하기]를 눌러보세요'), '조합 안내 대사가 [조합하기]');
+  ok(!ran.includes('[단서 조합]을 눌러'), '없는 버튼 이름으로 안내하지 않음');
+  /* 사용자 확정 ②: 수색1 목표 3곳 */
+  ok(rd('data/text.js').includes('[기록보관실], [관제실], [생활공간]을 조사하자'), '수색1 목표가 3곳');
+
+  /* 래미가 가리키는 방향 — 그림 네 장을 자리에 맞게 쓴다 */
+  const dirKeys = ['ramiPointUR', 'ramiPointDL', 'ramiPointDR', 'ramiPointUL'];
+  ok(dirKeys.every((k) => R.ASSETS[k] && fs.existsSync(path.join(dir, R.ASSETS[k]))), '래미 화살표 네 방향 그림이 모두 있음');
+  ok(!R.ASSETS.ramiPoint && !R.ASSETS.ramiPointUp, '방향이 없는 옛 그림 키는 쓰지 않음');
+  ok(/ramiPoint' \+ \(down \? 'U' : 'D'\) \+ \(tcx >= fcx \? 'R' : 'L'\)/.test(tutJs), '대상 자리를 보고 방향을 고름');
+  ok(!/face: '(?!point'|basic')/.test(tutData) && tutData.includes("face: 'point'") && tutData.includes("face: 'basic'"),
+    '단계에는 방향을 적지 않는다 (point·basic 만)');
+  ok(tutCss.includes('.tut-box.flip'), '대상이 왼쪽이면 래미를 오른쪽에 세우는 규칙이 있음');
+
+  /* 4절 공통 연출 */
+  ok(/\.tut-dim\{[^}]*rgba\(0,\s*0,\s*0,\s*\.4\)/.test(tutCss), '덮개가 #000 40%');
+  ok(/border:2px solid rgba\(86,\s*240,\s*205/.test(tutCss), '강조 테두리가 청록');
+  ok(tutJs.includes("addEventListener('keydown'"), '안내 중 키보드를 막음');
+  ok(tutJs.includes("addEventListener('click'"), '안내 중 클릭을 막음');
+  ok(tutJs.includes('requestAnimationFrame'), '크기·자리 변화를 따라감');
+
+  /* 저장 칸 */
+  ['tut_intranet_done', 'tut_search1_done', 'tut_combo_done', 'predecessor_msg_trashed']
+    .forEach((k) => ok(lg.includes(k + ':'), '저장 칸에 ' + k));
+  ok(lg.includes("L.SEARCH1_CLUES = ['03A', '03B', '03C']"), '수색1 확인 대상이 직접 확보 기록 3개');
+
+  /* 사용자 확정 ①③: 휴지통을 만들고, 거기서 읽어도 진행이 막히지 않는다 */
+  ok(/\['all', '전체'\], \['trash', R\.TRASH\.label\], \['group', '그룹'\]/.test(inj), '메신저함 탭이 [전체]·[휴지통]·[그룹]');
+  ok(!inj.includes("'personal', '개인'"), '[개인] 탭은 없앴다');
+  ok(/ui\.roomTab === 'trash' \? inTrash/.test(inj), '[휴지통] 탭에는 치운 쪽지만 나온다');
+  ok(/ui\.roomTab = 'trash'[\s\S]{0,200}L\.readPredecessor/.test(inj), '휴지통에서 읽어도 전임자 메시지를 읽은 것으로 침');
+  ok(inj.includes("row.classList.add('leaving')") && rd('css/base.css').includes('@keyframes msgrLeave'),
+    '치울 때 쪽지가 빨려 들어가는 움직임');
+  ok(inj.includes('predecessorLines()'), '전임자 메시지 본문을 휴지통과 메신저함이 같이 씀');
+  ok(inj.includes('SVG.trash'), '휴지통 아이콘이 있음');
+
+  /* 금지 문자열 */
+  [tutData, tutJs, tutCss].forEach((txt, i) => {
+    ok(!/Edward Miller|에드워드 밀러/.test(txt), '튜토리얼 파일 ' + i + ' 에 전임자 실명 없음');
+    ok(!/SELF ARCHIVE SYSTEM/.test(txt), '튜토리얼 파일 ' + i + ' 에 금지 문자열 없음');
+  });
 }
 
 console.log(`pass ${pass} / fail ${fail}`);

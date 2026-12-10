@@ -25,7 +25,8 @@ window.R01 = window.R01 || {};
   const h = U.h;
 
   U.button = (label, onClick, opts = {}) =>
-    h('button', { type: 'button', class: 'btn' + (opts.primary ? ' primary' : '') + (opts.small ? ' small' : ''),
+    h('button', { type: 'button', class: 'btn' + (opts.primary ? ' primary' : '') + (opts.small ? ' small' : '')
+      + (opts.cls ? ' ' + opts.cls : ''),                     // cls: 튜토리얼이 찾아 강조할 때 쓰는 이름
       disabled: !!opts.disabled, onClick }, label);
 
   /* 자료 카드. state: '' | 'selected' | 'tried'(회색) | 'locked' */

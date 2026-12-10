@@ -1,10 +1,10 @@
 /* 02 사내 인트라넷 (prd.md 3단계) — 시안: 사내 인트라넷.jpg / 사내 메신저(창).png·jpg / 사원정보.jpg / 래미.jpg
-   진행: 래미 첫 등장·안내 → 메신저 전임자 메시지 → 래미에게 보안코드 질문 → 십자말풀이 → REMAIN → 브리핑 → [제한 시스템 접속] (= 1차 수색 시작) */
+   진행: 래미 첫 등장·안내 → 메신저 전임자 메시지 → 래미에게 보안코드 질문 → 쪽지 → 보안코드 → 브리핑 → [제한 시스템 접속] (= 1차 수색 시작) */
 window.R01 = window.R01 || {};
 (function (R) {
   const { h, button, dialogue } = R.ui;
   const L = R.logic;
-  const I = R.INTRANET, RA = R.RAMI, CW = R.CROSSWORD, M = R.MESSENGER, O = R.OPENING;
+  const I = R.INTRANET, RA = R.RAMI, CN = R.CLUE_NOTE, M = R.MESSENGER, O = R.OPENING;
   const commit = (fn) => R.app.commit(fn);
   const fill = (t, s) => t.replace(/\{name\}/g, s.player_name);
 
@@ -18,8 +18,17 @@ window.R01 = window.R01 || {};
     user: '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 31c3-6 7-8 11-8s8 2 11 8" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
     logo: '<svg viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="0" width="5" height="5" fill="currentColor"/><rect x="2" y="9" width="5" height="25" fill="currentColor"/><path d="M11 9l24 25H11z" fill="none" stroke="currentColor" stroke-width="4"/><rect x="2" y="38" width="5" height="5" fill="currentColor"/><path d="M11 38h18l4 5H11z" fill="currentColor"/></svg>'
   };
+  SVG.trash = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 11h26M16 11V7h8v4M11 11l2 22h14l2-22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M17 17v11M23 17v11" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
   // 메신저 보내기 버튼의 종이비행기 (입력칸은 사용할 수 없어 장식으로만 둔다)
   SVG.send = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.2 20.6 3.6c.5-.2 1 .3.8.8L13.8 22c-.2.5-.9.5-1.1 0l-2.6-6.9L3 12.4c-.5-.2-.5-1 0-1.2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10.1 15.1 20.9 3.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+  /* 전임자(RA-H) 메시지 본문 — 메신저함과 휴지통이 같은 본문을 쓴다 (본문은 지워지지 않는다) */
+  function predecessorLines() {
+    const p = M.predecessor;
+    return p.lines.map((t) => (t === '' ? h('p', { class: 'msgr-gap', 'aria-hidden': 'true' })
+      : typeof t === 'string' ? h('p', null, t)              // 문자열에는 옛 .bold() 메서드가 있어 t.bold로 가리면 안 된다
+        : h('p', t.bold ? { class: 'msgr-strong' } : null, t.text)));
+  }
+
   const icon = (name, cls) => { const el = h('span', { class: 'ico ' + (cls || '') }); el.innerHTML = SVG[name]; return el; };
 
   /* ---------- 래미 말하기 (대화창 + 기록, R-18) ---------- */
@@ -36,7 +45,10 @@ window.R01 = window.R01 || {};
   function autoScenes(s) {
     if (ui.talking) return;
     if (!s.intranet_intro_done) {
+      /* 인트라넷 첫 안내 (D100 1절): 회사 소개 → 메신저 열기 → 전임자 메시지 치움 → 래미 AI 안내.
+         오버레이로 화면을 짚어 가며 진행한다. tutorial.js 를 못 불러왔으면 예전 대사창으로 돌아간다 */
       ui.talking = true;
+      if (R.tut && R.TUTORIAL) { setTimeout(() => runIntranetTutorial(), 60); return; }
       setTimeout(() => ramiSay([fill(RA.firstAppear, s), ...RA.intro, RA.findMe], () => { commit((st) => L.finishIntro(st)); R.sound.play(6); }), 50);   // 6: RA-H 메시지 알림
     } else if (s.security_code_correct && !s.briefing_done) {
       ui.talking = true;
@@ -44,12 +56,40 @@ window.R01 = window.R01 || {};
     }
   }
 
+  /* 1절 안내 실행. 끝나면 intranet_intro_done 을 켜고 다시는 뜨지 않는다 (5절) */
+  function runIntranetTutorial() {
+    const steps = R.tut.steps('intranet', {
+      /* 대사를 넘기는 순간 전임자 메시지를 휴지통으로 옮기고, 휴지통에 새 항목 표시를 붙인다.
+         본문은 그대로 남아 휴지통에서 다시 읽을 수 있다 */
+      trash: () => {
+        const row = document.querySelector('.msgr-room.pinned');
+        const drop = () => {
+          ui.trashLanded = true;                                   // 휴지통 탭이 한 번 반짝인다
+          commit((st) => { st.predecessor_msg_trashed = true; });
+          R.sound.play(6);
+          setTimeout(() => { ui.trashLanded = false; if (R.app.state.page === '02') R.app.render(); }, 1200);
+        };
+        if (!row) { drop(); return; }
+        ui.roomTab = 'all';                                        // 쪽지가 목록에서 사라지는 걸 보여 준다
+        row.classList.add('leaving');                              // 위로 빨려 들어가며 자리가 접힌다
+        setTimeout(drop, 520);
+      },
+      closePanel: () => { ui.panel = null; R.app.render(); }
+    });
+    R.tut.run(steps, {
+      onEnd: () => {
+        ui.talking = false;
+        commit((st) => { L.finishIntro(st); st.tut_intranet_done = true; });
+      }
+    });
+  }
+
   function openPanel(name) { ui.panel = name; ui.ramiScroll = 0; R.app.render(); }
   function closePanel() { ui.panel = null; R.app.render(); }
 
   /* ---------- 상단 메뉴 ---------- */
   function top(s) {
-    const unread = s.intranet_intro_done && !s.predecessor_msg_read;
+    const unread = s.intranet_intro_done && !s.predecessor_msg_read && !s.predecessor_msg_trashed;
     const iconBtn = (name, label, panel, dot) => h('button', { type: 'button', class: 'in-icon ' + name + (ui.panel === panel ? ' on' : ''),
       'aria-label': label, title: label, onClick: () => openPanel(panel) }, icon(name), dot ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : null);
     return h('header', { class: 'in-top' },
@@ -58,8 +98,13 @@ window.R01 = window.R01 || {};
         type: 'button', class: 'in-tab' + (ui.tab === k ? ' on' : ''), 'aria-current': ui.tab === k ? 'page' : null,
         onClick: () => { if (ui.tab !== k) R.sound.play(5); ui.tab = k; R.app.render(); } }, label))),
       h('div', { class: 'in-icons' },
-        iconBtn('rami', '래미 AI', 'rami', s.intranet_intro_done && s.predecessor_msg_read && !s.crossword_open),
+        iconBtn('rami', '래미 AI', 'rami', s.intranet_intro_done && s.predecessor_msg_read && !s.clue_note_open),
         iconBtn('mail', '사내 메신저', 'messenger', unread),
+        /* 휴지통 아이콘은 메신저함을 [휴지통] 탭으로 연다 (화면은 한 곳뿐) */
+        h('button', { type: 'button', class: 'in-icon trash' + (ui.panel === 'messenger' && ui.roomTab === 'trash' ? ' on' : ''),
+          'aria-label': R.TRASH.label, title: R.TRASH.label,
+          onClick: () => { ui.roomTab = 'trash'; ui.room = s.predecessor_msg_trashed ? M.predecessor.id : null; openPanel('messenger'); if (s.predecessor_msg_trashed) commit((st) => L.readPredecessor(st)); } },
+        icon('trash'), s.predecessor_msg_trashed && !s.predecessor_msg_read ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : null),
         iconBtn('user', '사원 정보', 'profile')),
       h('span', { class: 'in-date mono' }, I.date));
   }
@@ -146,9 +191,13 @@ window.R01 = window.R01 || {};
   function messenger(s) {
     const p = M.predecessor;
     // 공용 채팅방 5개를 위에, 전임자(RA-H) 방을 그 아래에 둔다 (D38)
-    const rooms = M.groups.map((g) => ({ id: g.id, name: g.name })).concat([{ id: p.id, name: p.name, personal: true }]);
-    const visible = () => rooms.filter((r) => (ui.roomTab === 'all' || (ui.roomTab === 'personal') === !!r.personal) &&
-      (!ui.search || r.name.includes(ui.search.trim())));
+    // 래미가 휴지통으로 옮긴 뒤에는 메신저함에 없다 (본문은 사라지지 않고 휴지통에서 다시 읽는다)
+    const raRoom = { id: p.id, name: p.name, personal: true, trashed: s.predecessor_msg_trashed };
+    const rooms = M.groups.map((g) => ({ id: g.id, name: g.name }))
+      .concat(s.predecessor_msg_trashed ? [] : [raRoom]);        // 치운 뒤에는 [전체]에 없고 [휴지통]에 있다
+    const inTrash = s.predecessor_msg_trashed ? [raRoom] : [];
+    const visible = () => (ui.roomTab === 'trash' ? inTrash : ui.roomTab === 'group' ? rooms.filter((r) => !r.personal) : rooms)
+      .filter((r) => !ui.search || r.name.includes(ui.search.trim()));
     /* 검색: 화면 전체를 다시 그리지 않고 목록만 바꾼다 (한글 조합 중 글자가 쪼개지지 않게) */
     const search = h('input', { class: 'msgr-search', placeholder: '대화방 검색', 'aria-label': '대화방 검색', value: ui.search });
     search.addEventListener('input', () => { ui.search = search.value; fillRooms(); });
@@ -170,18 +219,20 @@ window.R01 = window.R01 || {};
     const whoName = (who) => R.staffName(who);                                 // 발신자는 이름으로 (D44)
 
     const roomBtn = (r) => h('button', {
-      type: 'button', class: 'msgr-room' + (r.personal ? ' pinned' : '') + (ui.room === r.id ? ' on' : ''), onClick: () => pick(r) },
+      type: 'button', class: 'msgr-room' + (r.personal ? ' pinned' : '') + (r.trashed ? ' trashed' : '') + (ui.room === r.id ? ' on' : ''),
+      onClick: () => pick(r) },
     r.personal ? ava('RA', 'ra') : ava(r.name[0], 'room'),
     h('span', { class: 'msgr-room-text' },
       h('span', { class: 'msgr-room-top' }, h('span', { class: 'msgr-room-name' }, r.name),
-        r.personal ? h('span', { class: 'msgr-label mono' }, p.label) : h('span', { class: 'msgr-label' }, '그룹')),
+        h('span', { class: 'msgr-label mono' }, r.trashed ? R.TRASH.note : r.personal ? p.label : '그룹')),
       h('span', { class: 'msgr-preview' }, preview(r))),
     r.personal && !s.predecessor_msg_read ? h('span', { class: 'dot', 'aria-label': '읽지 않음' }) : null);
     const roomsBox = h('div', { class: 'msgr-rooms' });
     function fillRooms() {
       roomsBox.textContent = '';
       const v = visible();
-      roomsBox.append(...(v.length ? v.map(roomBtn) : [h('p', { class: 'muted msgr-none' }, '검색 결과가 없습니다.')]));
+      const none = ui.roomTab === 'trash' && !ui.search ? R.TRASH.empty : '검색 결과가 없습니다.';
+      roomsBox.append(...(v.length ? v.map(roomBtn) : [h('p', { class: 'muted msgr-none' }, none)]));
     }
     fillRooms();
 
@@ -207,14 +258,12 @@ window.R01 = window.R01 || {};
     let headSub = '';
     if (!ui.room) view = h('div', { class: 'msgr-empty muted' }, '대화방을 선택하세요');
     else if (ui.room === p.id) {
-      headSub = '개인 · ' + p.label;
+      headSub = s.predecessor_msg_trashed ? R.TRASH.label + ' · ' + R.TRASH.note : '개인 · ' + p.label;
       view = h('div', { class: 'msgr-thread' },
         h('div', { class: 'msgr-msg pinned' }, ava('RA', 'ra'),
           h('div', { class: 'msgr-msg-body' },
             h('span', { class: 'msgr-who' }, p.name, h('span', { class: 'msgr-label mono' }, p.label)),
-            p.lines.map((t) => (t === '' ? h('p', { class: 'msgr-gap', 'aria-hidden': 'true' })
-              : typeof t === 'string' ? h('p', null, t)                     // 문자열에는 옛 .bold() 메서드가 있어 t.bold로 가리면 안 된다
-                : h('p', t.bold ? { class: 'msgr-strong' } : null, t.text))))));
+            predecessorLines())));
     } else {
       const g = M.groups.find((x) => x.id === ui.room);
       headSub = '그룹 · 메시지 ' + g.threads.reduce((n, th) => n + th.msgs.length, 0) + '건';
@@ -232,14 +281,18 @@ window.R01 = window.R01 || {};
           msgRows(th.msgs.slice(1), times[ti], 1));
       }));
     }
-    const roomName = ui.room ? rooms.find((r) => r.id === ui.room).name : '';
+    const roomName = ui.room ? (rooms.concat(inTrash).find((r) => r.id === ui.room) || {}).name || '' : '';
     return h('div', { class: 'msgr', role: 'dialog', 'aria-label': '사내 메신저' },
       h('div', { class: 'msgr-side' },
         h('div', { class: 'msgr-head' }, icon('mail'), h('strong', null, '사내 메신저'),
           h('button', { type: 'button', class: 'msgr-x', 'aria-label': '닫기', onClick: closePanel }, '×')),
         search,
-        h('div', { class: 'msgr-tabs' }, [['all', '전체'], ['personal', '개인'], ['group', '그룹']].map(([k, l]) =>
-          h('button', { type: 'button', class: ui.roomTab === k ? 'on' : '', onClick: () => { ui.roomTab = k; R.app.render(); } }, l))),
+        /* [개인] 자리에 [휴지통]을 둔다 — 래미가 치운 쪽지를 바로 그 자리에서 찾을 수 있게 */
+        h('div', { class: 'msgr-tabs' }, [['all', '전체'], ['trash', R.TRASH.label], ['group', '그룹']].map(([k, l]) => {
+          const dot = k === 'trash' && s.predecessor_msg_trashed && !s.predecessor_msg_read;
+          return h('button', { type: 'button', class: (ui.roomTab === k ? 'on' : '') + (k === 'trash' ? ' tab-trash' : '') + (k === 'trash' && ui.trashLanded ? ' landed' : ''),
+            onClick: () => { ui.roomTab = k; R.app.render(); } }, l, dot ? h('span', { class: 'dot', 'aria-label': '읽지 않음' }) : null);
+        })),
         roomsBox),
       h('div', { class: 'msgr-main' },
         h('div', { class: 'msgr-main-head' }, h('strong', null, roomName), headSub ? h('span', null, headSub) : null),
@@ -262,45 +315,11 @@ window.R01 = window.R01 || {};
         h('button', { type: 'button', class: ui.profileTab === 'history' ? 'on' : '', onClick: () => { ui.profileTab = 'history'; R.app.render(); } }, '근무 내역')));
   }
 
-  /* ---------- 래미 AI 창 + 보안 교육 자료(십자말풀이) ---------- */
-  let cwHangul = null;           // 한글 입력 안내를 띄울 문항 번호 (화면에만 있는 상태)
-  function crossword(s) {
-    const K = Math.max(...CW.words.map((w) => w.star));
-    const width = Math.max(...CW.words.map((w) => K - w.star + w.answer.length));
-    // 번호 칸은 좁게, 글자 칸은 래미 창 폭에 맞춰 줄어든다 (오른쪽이 잘리지 않게)
-    const grid = h('div', { class: 'cw-grid', style: 'grid-template-columns:16px repeat(' + width + ',minmax(0,var(--cw)))' });
-    CW.words.forEach((w, i) => {
-      const off = K - w.star;
-      const solved = s.crossword_solved.includes(i);
-      grid.append(h('span', { class: 'cw-num mono' }, String(i + 1)));
-      for (let c = 0; c < width; c += 1) {
-        const j = c - off;
-        if (j < 0 || j >= w.answer.length) { grid.append(h('span', { class: 'cw-blank' })); continue; }
-        grid.append(h('span', { class: 'cw-cell mono' + (j === w.star ? ' star' : '') }, solved ? w.answer[j] : (j === w.star ? '★' : '')));
-      }
-    });
-    const clues = CW.words.map((w, i) => {
-      const solved = s.crossword_solved.includes(i);
-      const input = h('input', { class: 'input mono cw-in', maxlength: String(w.answer.length + 2), 'data-i': String(i), 'aria-label': '가로 ' + (i + 1) + ' 답' });
-      const check = () => {
-        const hangul = /[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(input.value);
-        cwHangul = hangul ? i : null;                        // 한글이 섞이면 이 문항 아래 안내
-        let ok = false;
-        commit((st) => { ok = L.solveWord(st, i, input.value); });
-        if (ok) R.sound.play(8);                             // 8: 보안키(가로 답) 입력
-        else if (input.value.trim()) R.sound.play(23);       // 오답: 효과음만 (빈 칸은 무반응)
-        // 다시 그린 뒤 입력칸 포커스: 틀리면 같은 문항, 맞히면 다음 빈 문항 (스크롤은 움직이지 않게)
-        const ins = [...document.querySelectorAll('.cw-in')];
-        const target = ins.find((el) => +el.dataset.i >= i) || ins[0];
-        if (target) target.focus({ preventScroll: true });
-      };
-      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
-      return h('li', { class: solved ? 'done' : '' },
-        h('p', null, h('strong', null, '가로 ' + (i + 1) + '. '), w.clue, h('span', { class: 'muted' }, ' (' + CW.lengthLabel(w.answer.length) + ')')),
-        solved ? h('p', { class: 'mono accent' }, w.answer + ' ✓') : h('div', { class: 'row' }, input, button('확인', check, { small: true })),
-        !solved && cwHangul === i ? h('p', { class: 'cw-warn', role: 'alert' }, CW.hangulMsg) : null);
-    });
-    const code = h('input', { class: 'input mono', maxlength: '12', placeholder: CW.codeLabel, 'aria-label': CW.codeLabel });
+  /* ---------- 래미 AI 창 + 주워 온 쪽지 (D102) ----------
+     쪽지는 대조표 그림 한 장이다. 전임자 코드(K7·M3·N6·D9)를 왼쪽부터 대조하면 네 단어가 나오고,
+     그 문장이 보안코드가 된다. 띄어쓰기·대소문자는 따지지 않는다 (판정은 logic.js submitCode) */
+  function clueNote(s) {
+    const code = h('input', { class: 'input mono note-in', maxlength: '28', placeholder: CN.inputLabel, 'aria-label': CN.inputLabel });
     const submit = () => {
       let ok = false;
       commit((st) => { ok = L.submitCode(st, code.value); });
@@ -308,20 +327,35 @@ window.R01 = window.R01 || {};
       if (!ok) ramiSay([RA.codeWrong]);
     };
     code.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
-    return h('section', { class: 'cw' },
-      h('p', { class: 'cw-title' }, CW.title), h('p', { class: 'small' }, CW.intro), h('p', { class: 'cw-note' }, CW.answerNote),
-      grid, h('ol', { class: 'cw-clues' }, clues),
-      s.security_code_correct ? h('p', { class: 'mono accent' }, CW.codeLabel + ' ' + CW.code + ' ✓')
+    /* 래미 창이 좁아 표 글씨가 작다 — 눌러서 크게 본다 (닫기는 ×·바깥쪽·Esc) */
+    const zoom = () => {
+      if (document.querySelector('.note-zoom')) return;
+      const close = () => { box.remove(); document.removeEventListener('keydown', esc); };
+      const esc = (e) => { if (e.key === 'Escape') close(); };
+      const box = h('div', { class: 'note-zoom', role: 'dialog', 'aria-label': CN.found, onClick: (e) => { if (e.target === box) close(); } },
+        h('div', { class: 'note-zoom-in' },
+          h('button', { type: 'button', class: 'note-zoom-x', 'aria-label': '닫기', onClick: close }, '×'),
+          h('img', { src: R.ASSETS[CN.img], alt: CN.alt })));
+      document.body.appendChild(box);
+      document.addEventListener('keydown', esc);
+      box.querySelector('.note-zoom-x').focus();
+    };
+    const sheet = h('img', { class: 'note-img', src: R.ASSETS[CN.img], alt: CN.alt, title: '눌러서 크게 보기', onClick: zoom });
+    return h('section', { class: 'note' },
+      h('p', { class: 'note-found mono' }, CN.found),
+      sheet,
+      h('p', { class: 'note-zoom-tip' }, '쪽지를 누르면 크게 볼 수 있어요.'),
+      h('p', { class: 'note-hint' }, CN.note),
+      s.security_code_correct ? h('p', { class: 'mono accent' }, CN.codeLabel + ' ' + CN.code + ' ✓')
         : h('div', { class: 'row' }, code, button('입력', submit, { primary: true })));
   }
 
   /* 래미 AI 창 (래미_대화창_1.png 시안): 위로 내민 래미 + 이름 줄([대화기록]·닫기) + 대화 영역 + 질문 칩 + 입력 줄 */
   function ramiPanel(s) {
     const chips = RA.questions.filter((q) => !q.needs || s[q.needs]).map((q) => h('button', { type: 'button', class: 'rami-chip', onClick: () => {
-      const open = q.word ? CW.words.findIndex((w, i) => !s.crossword_solved.includes(i)) : -1;   // 힌트: 가장 위의 빈 문항
-      const lines = open >= 0 ? [q.word(open + 1, CW.words[open].answer[0])] : q.a.map((t) => fill(t, s));
-      ramiSay(lines, () => {
-        if (q.opens === 'crossword') commit((st) => L.openCrossword(st)); else R.app.render();
+      ramiSay(q.a.map((t) => fill(t, s)), () => {
+        if (q.opens === 'clueNote') { commit((st) => L.openClueNote(st)); R.sound.play(8); }        // 8: 쪽지 펼침
+        else R.app.render();
       });
     } }, q.chip || q.q));
     const chat = ui.ramiLog
@@ -329,7 +363,7 @@ window.R01 = window.R01 || {};
         s.rami_log.length ? s.rami_log.map((t) => h('p', { class: 'rami-bubble' }, t)) : h('p', { class: 'muted' }, '아직 대화가 없습니다.'))
       : h('div', { class: 'rami-chat' },
         h('p', { class: 'rami-bubble' }, RA.greeting),                       // 첫 등장 뒤 인사 (D37)
-        s.crossword_open ? crossword(s) : null);
+        s.clue_note_open ? clueNote(s) : null);
     /* 답을 입력할 때마다 화면을 다시 그려도 래미 창 스크롤 위치를 그대로 둔다 (창을 새로 열면 맨 위) */
     if (!ui.ramiLog) {
       chat.addEventListener('scroll', () => { ui.ramiScroll = chat.scrollTop; });
@@ -378,5 +412,6 @@ window.R01 = window.R01 || {};
     const t = L.workClock(R.app.state);
     document.querySelectorAll('.js-clock').forEach((el) => { el.textContent = t; });
   }, 15000);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.panel && R.app.state.page === '02') closePanel(); });
+  // 안내 중에는 Esc 로 패널을 닫지 않는다 (오버레이가 입력을 막는 동안 화면이 어긋나지 않게)
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.panel && R.app.state.page === '02' && !(R.tut && R.tut.running())) closePanel(); });
 })(window.R01);

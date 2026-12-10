@@ -114,8 +114,39 @@ window.R01 = window.R01 || {};
     return null;
   }
 
+  let introPart1 = false;      // 1부를 이미 틀었는지 (render 가 다시 그려도 한 번만 재생)
+
+  /* 인트로 컷신 2부 — 입사 절차를 마친 뒤 （컷7·8 + 엔딩A·B）. data/introcuts.js 의 part2.
+     컷신은 #app 바깥(body)에 뜨므로 render()가 다시 그려도 사라지지 않는다.
+     introcut.js·introcuts.js 를 못 불러왔으면 건너뛰고 바로 다음으로 간다 */
+  P.playIntroPart2 = function (done) {
+    if (!window.IntroCut || !window.INTRO_CUTS) { done(); return; }
+    window.IntroCut.play({
+      cuts: window.INTRO_CUTS.part2,
+      base: window.INTRO_CUTS.base,
+      endButton: true,            // 엔딩B에서 [출근하기 ▶]
+      onDone: done,
+      onSkip: done                // 건너뛰기도 같은 곳(02 사내 인트라넷)으로
+    });
+  };
+
   P['01'] = function (s) {
     if (s.opening_step === 'monologue') {
+      /* 인트로 컷신 1부 — [입사 지원하기]를 누른 바로 다음, 채용공고·이력서 앞에 나온다.
+         아래 글 독백은 introcut.js·introcuts.js 를 못 불러왔을 때를 위해 남겨 둔다 */
+      if (window.IntroCut && window.INTRO_CUTS) {
+        if (!introPart1) {
+          introPart1 = true;
+          const done = () => { introPart1 = false; commit((st) => L.openingNext(st)); };
+          setTimeout(() => window.IntroCut.play({
+            cuts: window.INTRO_CUTS.part1,
+            base: window.INTRO_CUTS.base,
+            onDone: done,
+            onSkip: done                        // 건너뛰어도 다음(채용공고)로 간다
+          }), 0);
+        }
+        return h('div', { class: 'scene scene-blank' });   // 컷신이 화면을 덮는다
+      }
       const lines = O.monologue;
       const next = () => {
         if (monoIndex < lines.length - 1) { monoIndex += 1; R.app.render(); return; }
@@ -131,16 +162,17 @@ window.R01 = window.R01 || {};
     }
 
     // 바탕화면 아이콘 없이 남색 배경 위에 알림·창만 띄운다 (D35)
+    // ‘입사를 축하합니다’ 다음에 인트로 컷신 2부(컷7·8·엔딩)를 보여 주고 02로 넘어간다
     const overlay = s.opening_step === 'hired'
-      ? notice(O.hired, () => commit((st) => L.go(st, '02')))
+      ? notice(O.hired, () => P.playIntroPart2(() => commit((st) => L.go(st, '02'))))
       : openingWindow(s);
 
     return h('div', { class: 'desk' }, h('div', { class: 'desk-over' }, overlay));
   };
 
   /* ---------- 래미 조사 중 대사 (dialogue.md 3절, 각각 한 번) ---------- */
-  /* 장면별 래미 표정: ‘다른 선택을 하시네요’ = 의미심장, 제한구역 = 깨달음, 그 밖 = 기본 */
-  const RAMI_FACE = { observe: 'ramiMeaningful', warn: 'ramiRealize' };
+  /* 장면별 래미 표정: 제한구역 = 깨달음, 그 밖 = 기본 */
+  const RAMI_FACE = { warn: 'ramiRealize' };
   P.ramiSay = function (lines, onDone, face) {
     dialogue(lines.map((t) => [R.RAMI.name, t]), onDone, {
       portrait: R.ASSETS[face || 'ramiBasic'],
@@ -346,7 +378,8 @@ window.R01 = window.R01 || {};
   /* 자료 창 틀. [닫기]·Esc·바깥을 누르면 닫고 화면을 다시 그린다 (장소 화면이면 누른 오브젝트로 포커스 복귀) */
   function eviWindow(wide, head, meta, body) {
     const over = h('div', { class: 'evi-over', role: 'dialog', 'aria-modal': 'true' });
-    const close = () => { over.remove(); document.removeEventListener('keydown', esc); R.app.render(); };
+    /* 닫을 때마다 확인한다 — 수색1의 기록을 모두 열었다면 여기서 첫 조합 안내가 시작된다 (3절) */
+    const close = () => { over.remove(); document.removeEventListener('keydown', esc); R.app.render(); P.maybeComboTutorial(); };
     const esc = (e) => { if (e.key === 'Escape') close(); };
     const closeBtn = button('닫기', close, { small: true });
     over.append(h('div', { class: 'evi' + (wide ? ' wide' : '') },
@@ -390,10 +423,7 @@ window.R01 = window.R01 || {};
   /* 장소 목록 (사내 약도 격자, D22·prd 4-1). 전체 개수는 표시하지 않고 확보 수만 (R-30) */
   const foundIn = (s, placeId) => s.clue_order.filter((k) => (L.clue(k) || {}).place === placeId).length;
   function placeMap(s) {
-    return h('div', { class: 'map-wrap' },
-      h('div', { class: 'map-bar' }, h('span', { class: 'mono' }, 'SITE MAP'), h('span', null, 'REMNANT ARCHIVE 사내 약도'),
-        h('span', { class: 'map-count' }, '확보한 자료 ', h('strong', { class: 'mono' }, String(s.clue_order.length)))),
-      h('div', { class: 'map' },
+    const map = h('div', { class: 'map' },
         R.PLACES.map((pl) => {
           const open = L.placeOpen(s, pl.id);
           const n = foundIn(s, pl.id);
@@ -402,7 +432,11 @@ window.R01 = window.R01 || {};
           h('span', { class: 'map-name' }, pl.name),
           open ? h('span', { class: 'map-got' }, '확보 ' + n) : h('span', { class: 'map-lock' }, '출입 통제'),
           open ? h('span', { class: 'map-badges' }, placeBadges(s, pl.id)) : null);
-        })));
+        }));
+    return h('div', { class: 'map-wrap' },
+      h('div', { class: 'map-bar' }, h('span', { class: 'mono' }, 'SITE MAP'), h('span', null, 'REMNANT ARCHIVE 사내 약도'),
+        h('span', { class: 'map-count' }, '확보한 자료 ', h('strong', { class: 'mono' }, String(s.clue_order.length)))),
+      map);
   }
 
   /* 장소 화면 (D73): 도면 이미지 + 클릭 영역(data/hotspots.js). 오브젝트를 누르면 자료 창, 닫으면 다시 이 화면.
@@ -412,6 +446,45 @@ window.R01 = window.R01 || {};
   const BADGE_IN_TOP = 8;       // 도면 맨 윗줄(위 여백 8% 미만) 오브젝트는 상태 표시를 영역 안쪽 위로 내린다 (도면 밖으로 잘리지 않게)
   let focusSpot = null;          // 자료 창을 닫은 뒤 포커스를 돌려줄 오브젝트 [id, 'map'|'list']
   const pos = (b) => 'left:' + b[0] + '%;top:' + b[1] + '%;width:' + b[2] + '%;height:' + b[3] + '%';
+
+  /* ---------- 수색 중 래미 안내 (D100) ----------
+     2절 수색1 진입 안내와 3절 첫 조합 안내. 단계·대사는 data/tutorial.js + RAMI.tutorial 에 있다.
+     안내는 오버레이(js/tutorial.js)로 화면을 짚어 주고, 끝나면 저장 칸에 완료로 남겨 다시 뜨지 않는다. */
+  const canTut = () => !!(R.tut && R.TUTORIAL && R.RAMI.tutorial);
+
+  /* 2절 — 수색1에 처음 들어왔을 때: 추리 메모장 → My Archive → 수색 목표 */
+  function runSearch1Tutorial() {
+    if (!canTut() || R.tut.running()) return;
+    R.tut.run(R.tut.steps('search1'), {
+      onEnd: () => commit((st) => { st.tut_search1_done = true; })
+    });
+  }
+
+  /* 3절 — 수색1의 기록을 모두 열고 마지막 기록 화면을 닫았을 때 한 번.
+     이미 C01을 조합해 둔 상태면 마지막 단계(새 단서·탭 안내)만 보여 준다 (5절 예외) */
+  function runComboTutorial() {
+    if (!canTut() || R.tut.running()) return;
+    const s = R.app.state;
+    let steps = R.tut.steps('combo');
+    if (s.connection_C01) steps = steps.slice(-1);
+    R.tut.run(steps, { onEnd: () => commit((st) => { st.tut_combo_done = true; }) });
+  }
+
+  /* 마지막 기록 화면을 닫은 뒤 호출한다. 조건이 맞을 때만 조합 안내가 시작된다 */
+  P.maybeComboTutorial = function () {
+    const s = R.app.state;
+    if (s.page !== '03' || s.tut_combo_done || !s.tut_search1_done) return;
+    if (!L.search1AllFound(s)) return;                 // 직접 확보할 기록이 아직 남음
+    setTimeout(() => runComboTutorial(), 420);
+  };
+
+  /* 수색1에서 기록이 남은 채 [면담 시작]을 눌렀을 때 — 짧게 알려만 준다 (조합 결과 카드는 세지 않는다) */
+  function sayNotYet() {
+    if (!canTut()) return;
+    R.tut.run([{ text: R.RAMI.tutorial.notYet, target: null, mode: 'confirm', face: 'basic' }], {
+      onEnd: () => {}
+    });
+  }
 
   function pressSpot(sp, where) {
     const it = sp.item;
@@ -479,22 +552,26 @@ window.R01 = window.R01 || {};
 
   P.showEvidence = showEvidence;
   let curPage = null;
-  const SEARCH_GUIDE = '약도에서 장소를 고르고, 조사할 수 있는 곳을 눌러 단서를 찾으세요. 출입이 통제된 곳은 다음 수색에서 열립니다.'; // prd 4-1
+  const searchGuide = (page) => T.searchGuide[page];   // 단계별 상단 안내 (data/text.js, demo v3 2절)
   function searchPage(title, s, action) {
     if (curPage !== s.page) { curPage = s.page; curPlace = null; }  // 수색 단계가 바뀌면 장소 목록부터
     if (curPlace && !L.placeOpen(s, curPlace)) curPlace = null;
-    if (s.page === '05') P.ramiEvent('observe');                  // 2차 조사 진입
     if (s.page === '05' && !P.glitchImg) { P.glitchImg = new Image(); P.glitchImg.src = R.ASSETS.noiseGlitch; } // 3차 수색 노이즈 미리 받기
     if (s.page === '06') P.ramiEvent('warn');                     // 제한구역 첫 진입
-    return h('section', { class: 'panel' },
+    /* 수색 목표 줄 — 2절 안내에서 래미가 이 줄(.guide)을 가리킨다 */
+    const head = h('div', { class: 'search-head' },
       h('p', { class: 'step mono' }, 'STEP ' + P.stepNo(s.page) + ' · SEARCH'),
       h('h2', null, title),
-      h('p', { class: 'guide' }, SEARCH_GUIDE),
-      curPlace ? placeView(s, curPlace) : placeMap(s),
-      h('div', { class: 'row end' }, action));
+      h('p', { class: 'guide' }, searchGuide(s.page)));
+    const view = curPlace ? placeView(s, curPlace) : placeMap(s);
+    /* 수색1에 처음 들어오면 2절 안내 (추리 메모장 → My Archive → 수색 목표). 한 번만 */
+    if (s.page === '03' && !s.tut_search1_done && !curPlace) setTimeout(() => runSearch1Tutorial(), 360);
+    return h('section', { class: 'panel' }, head, view, h('div', { class: 'row end' }, action));
   }
-  P['03'] = (s) => searchPage('1차 수색', s,
-    button('면담 시작', () => commit((st) => L.go(st, '04')), { primary: true, disabled: !s.interview_unlocked }));
+  /* 면담 해금 조건(R-12)은 그대로다. 직접 확보할 기록이 남았으면 넘어가지 않고 래미가 짧게 알려 준다 (2절) */
+  P['03'] = (s) => searchPage('1차 수색', s, s.interview_unlocked
+    ? button('면담 시작', () => commit((st) => L.go(st, '04')), { primary: true })
+    : button('면담 시작', () => sayNotYet()));
   P['05'] = (s) => searchPage('2차 수색', s,
     button('제한구역으로', () => commit((st) => L.go(st, '06')), { primary: true, disabled: !s.restricted_unlocked }));
   P['06'] = (s) => searchPage('3차 수색', s,
@@ -626,6 +703,7 @@ window.R01 = window.R01 || {};
         h('button', { type: 'button', class: 'arch-card', onClick, draggable: key && canCombine ? 'true' : null },
           h('span', { class: 'arch-title' }, title), h('span', { class: 'arch-meta' }, meta)),
         key && canCombine ? h('button', { type: 'button', class: 'arch-add', 'aria-label': title + ' 조합 칸에 놓기',
+          'data-clue': key,                                   // 튜토리얼이 이 [+]를 찾아 강조한다
           disabled: gray || slots.includes(key), onClick: () => put(key) }, '+') : null);
       if (key && canCombine) row.firstChild.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', key); });
       return row;
@@ -674,11 +752,11 @@ window.R01 = window.R01 || {};
         canCombine ? h('div', { class: 'combo' },
           h('p', { class: 'combo-title mono' }, '단서 조합'),
           h('div', { class: 'combo-slots' }, slotBox(0), h('span', { class: 'combo-plus' }, '+'), slotBox(1)),
-          button('조합하기', combine, { primary: true, disabled: !(slots[0] && slots[1]) }),
+          button('조합하기', combine, { primary: true, cls: 'combo-run', disabled: !(slots[0] && slots[1]) }),
           comboMsg ? h('div', { class: 'combo-msg' + (comboMsg.ok ? ' ok' : '') },
             comboMsg.ok ? [h('span', { class: 'mono new' }, 'NEW'), h('strong', null, comboMsg.card), h('span', null, comboMsg.text)] : comboMsg.text) : null) : '',   // body.append는 null을 "null" 글자로 넣으므로 빈 문자열
         h('div', { class: 'side-tabs' }, [['all', '전체'], ['doc', '문서'], ['cctv', 'CCTV'], ['combo', '단서 조합']].map(([k, label]) =>
-          h('button', { type: 'button', class: archiveTab === k ? 'on' : '', onClick: () => { archiveTab = k; draw(); } }, label))),
+          h('button', { type: 'button', class: (archiveTab === k ? 'on' : '') + (k === 'combo' ? ' tab-combo' : ''), onClick: () => { archiveTab = k; draw(); } }, label))),
         raw.length || news.length ? h('div', { class: 'side-list' },
           raw.map((c) => archCard(c.name, typeLabel(c) + ' · ' + foundAt(c) + (c.bundle ? ' · ' + R.BUNDLES[c.bundle] : ''), () => showEvidence(c), c.key === '06G' ? null : c.key)),
           news.map((id) => archCard(R.CONNECTIONS[id].card, '단서 조합', () => showConnection(s, id))))

@@ -8,9 +8,18 @@ R01.ASSETS = {
   dialogueFrame: 'assets/img/dialogue-frame.png',  // 인트라넷 UI/기본 대화창.png
   rami: 'assets/img/rami.jpg',                     // 인트라넷 UI/래미.jpg (래미 AI 창 머리·대화창 초상)
   ramiBasic: 'assets/img/rami-basic.png',          // 인트라넷 UI/래미/래미_기본.png (대화창 기본 표정)
-  ramiMeaningful: 'assets/img/rami-meaningful.png', // 인트라넷 UI/래미/래미_의미심장.png (‘다른 선택을 하시네요’)
+  ramiMeaningful: 'assets/img/rami-meaningful.png', // 인트라넷 UI/래미/래미_의미심장.png — 지금은 쓰는 곳이 없다 (2차 조사 진입 대사를 뺌)
   ramiRealize: 'assets/img/rami-realize.png',      // 인트라넷 UI/래미/래미_깨달음.png (제한구역)
   ramiChat: 'assets/img/rami-chat.png',            // 인트라넷 UI/래미_대화창/래미_대화창_1.png (AI 창 위로 내민 래미만 잘라 씀)
+  ramiBubble: 'assets/img/rami-bubble.png',        // 래미/래미대화.png (수색 말풍선 틀 — '래미' 이름표와 ▶ 가 그림에 있다)
+  /* 안내 중 래미 — 가리키는 네 방향. js/tutorial.js 가 대상 자리를 보고 알아서 고른다 (파일 이름 끝이 방향) */
+  /* 래미가 주워 온 쪽지 — 기억 복원 대조표 (D102, 단서/단서.png) */
+  clueNote: 'assets/img/clue-note.png',
+
+  ramiPointUR: 'assets/img/rami-point-ur.png',     // 래미/래미 화살표-01.png (오른쪽 위)
+  ramiPointDL: 'assets/img/rami-point-dl.png',     // 래미/래미 화살표-02.png (왼쪽 아래)
+  ramiPointDR: 'assets/img/rami-point-dr.png',     // 래미/래미 화살표-03.png (오른쪽 아래)
+  ramiPointUL: 'assets/img/rami-point-ul.png',     // 래미/래미 화살표-04.png (왼쪽 위)
   intranetHero: 'assets/img/intranet-hero.jpg',    // 인트로 허브의 회사 건물 사진 (허브 파일 안 EMBEDDED_INTRO에서 꺼냄)
   noiseGlitch: 'assets/img/noise-glitch.jpg',      // 3차 수색 진입 노이즈 (1600px)
   ending1Bg: 'assets/img/ending1-bg.jpg',          // 엔딩/엔딩1_복사.jpg (1600px로 줄임). 엔딩 1 연출 화면 배경
