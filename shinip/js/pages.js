@@ -221,7 +221,7 @@ window.R01 = window.R01 || {};
     const label = st === 'progress' ? L.searchStage(s) + '차 수색 중' : PLACE_STATUS[st];
     return [
       label ? h('span', { class: 'done-badge mono' + (st === 'progress' ? ' progress' : '') }, label) : null,
-      L.placeNewNotes(s, placeId) ? h('span', { class: 'done-badge mono note' }, '보조자료 있음') : null
+      L.placeNewNotes(s, placeId) ? h('span', { class: 'done-badge mono aid' }, '보조자료 있음') : null
     ];
   }
 
@@ -599,13 +599,48 @@ window.R01 = window.R01 || {};
   }
 
   /* ---------- 04 심문 (prd 4-3). A → B → C 고정 (R-13), 질문은 Q1~Q4 고정 버튼 ----------
-     한 직원을 끝내도 자동으로 넘어가지 않는다. 플레이어가 다음 직원을 직접 누른다 (D44) */
+     한 직원을 끝내도 자동으로 넘어가지 않는다. 플레이어가 다음 직원을 직접 누른다 (D44)
+     화면은 `직원/데모v3 면담 UI.png` 시안 그대로: 왼쪽 직원 목록 + 오른쪽 면담 기록(무대·말풍선·질문) */
   let viewWho = null;   // 기록을 보고 있는 직원 (완료한 직원은 다시 볼 수 있다)
   const INTERVIEW_GUIDE = '1차 수색에서 확인한 기록으로 질문할 수 있습니다. 받은 진술은 면담 기록에 남습니다.'; // prd 4-3
+
+  /* ↓ 심문 화면에만 있는 상태. 저장하지 않는다(store 에 넣지 않는다) — 새로고침하면 모두 처음으로 돌아간다 */
+  let ivFace = { A: 'base', B: 'base', C: 'base' };   // 지금 보이는 표정
+  let ivSay = { A: null, B: null, C: null };          // 말풍선에 띄울 줄 목록 (null 이면 그 직원의 intro 한 줄)
+  let ivPrev = null;        // 바뀌기 전 표정 (크로스페이드로 뒤에 깔아 둔다)
+  let ivFlash = false;      // 방금 표정이 바뀌었다 → 이번 한 번만 짧게 전환
+  let ivOpenWho = null;     // 지금 보고 있는 직원 (바뀌면 표정·말풍선·REC 시간을 처음으로)
+  let ivOpenAt = 0;         // 이 직원 화면을 연 시각 (REC 시간)
+  let ivTimer = 0;          // REC 시간 갱신 (매초 render 하지 않고 글자만 바꾼다)
+  let ivPreloaded = false;
+
+  const ivSrc = (who, face) => (R.STAFF_FACES && R.STAFF_FACES[who] && (R.STAFF_FACES[who][face] || R.STAFF_FACES[who].base)) || null;
+  const mmss = (t) => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.max(0, t) % 60).padStart(2, '0');
+
+  /* 표정 그림 12장을 미리 불러 둔다 — 표정이 바뀔 때 빈 칸이 생기지 않게 (화면에는 넣지 않는다) */
+  const ivPreload = () => {
+    if (ivPreloaded || !R.STAFF_FACES) return;
+    ivPreloaded = true;
+    Object.keys(R.STAFF_FACES).forEach((w) => Object.keys(R.STAFF_FACES[w]).forEach((f) => { new Image().src = R.STAFF_FACES[w][f]; }));
+  };
+
+  /* REC 시간: 1초마다 글자만 바꾼다. 심문 화면을 떠나 글자가 사라지면 스스로 멈춘다 */
+  const ivTick = () => {
+    const el = document.querySelector('.iv-timer');
+    if (!el) { clearInterval(ivTimer); ivTimer = 0; return; }
+    el.textContent = mmss(Math.floor((Date.now() - ivOpenAt) / 1000));
+  };
+
   P['04'] = function (s) {
+    ivPreload();
     const turn = L.interviewTurn(s);
     const ORDER = ['A', 'B', 'C'];
     if (!viewWho || (!s['interview_' + viewWho + '_done'] && viewWho !== turn)) viewWho = turn || 'C';
+    /* 보는 직원이 바뀌면 그 직원은 기본 표정 + 첫 대사로 시작한다 (완료한 직원을 다시 볼 때도 같다) */
+    if (ivOpenWho !== viewWho) {
+      ivOpenWho = viewWho; ivOpenAt = Date.now();
+      ivFace[viewWho] = 'base'; ivSay[viewWho] = null; ivPrev = null; ivFlash = false;
+    }
     const total = Object.values(s.interview_asked).reduce((n, a) => n + a.length, 0);
     const list = ORDER.map((w) => {
       const st = R.STAFF[w];
@@ -615,7 +650,7 @@ window.R01 = window.R01 || {};
       const n = s.interview_asked[w].length;
       return h('button', { type: 'button', class: 'emp' + (viewWho === w ? ' on' : '') + (locked ? ' locked' : '') + (isNext ? ' next' : ''), disabled: locked,
         onClick: () => { viewWho = w; R.app.render(); } },
-      P.staffPhoto(w, 44),
+      P.staffPhoto(w, 44),                             // 목록 사진은 예전 그대로 (STAFF_PHOTOS). 큰 초상화만 표정 그림을 쓴다
       h('span', { class: 'emp-text' },
         h('span', { class: 'emp-name' }, st.name),
         h('span', { class: 'emp-role' }, st.role),
@@ -625,7 +660,41 @@ window.R01 = window.R01 || {};
     const st = R.STAFF[viewWho];
     const d = R.INTERVIEW[viewWho];
     const asked = s.interview_asked[viewWho];
-    /* 질문은 위, 대답은 안쪽으로 들여 구분 */
+
+    /* 무대: 큰 초상화 + 이름 + 말풍선. 초상화는 오직 ivFace 만 보고 그린다 (다음 질문의 표정을 미리 보여 주지 않는다) */
+    const face = ivFace[viewWho] || 'base';
+    const flash = ivFlash; ivFlash = false;                       // 전환은 바뀐 그 render 에서 한 번만
+    const prevSrc = flash && ivPrev ? ivSrc(viewWho, ivPrev) : null;
+    const portrait = h('div', { class: 'iv-portrait' },
+      prevSrc ? h('img', { class: 'iv-face iv-face-prev', src: prevSrc, alt: '' }) : null,
+      h('img', { class: 'iv-face' + (flash ? ' is-change' : ''), src: ivSrc(viewWho, face), alt: st.name }));
+    const sayLines = ivSay[viewWho] || [[viewWho, d.intro]];      // 질문 전에는 그 직원의 첫 대사
+    const bubble = h('div', { class: 'iv-bubble' }, sayLines.map(([who, line]) =>
+      h('div', { class: 'iv-line' + (who === '플레이어' ? ' is-me' : '') },
+        h('p', { class: 'iv-line-who mono' }, who === '플레이어' ? '나' : R.staffName(who)),
+        h('p', { class: 'iv-line-text' }, line))));
+
+    /* 질문 목록. 이미 한 질문은 [기록됨] 으로 남고 누를 수 없다 */
+    const canAsk = viewWho === turn;
+    const qs = d.qa.map((qa, qi) => {
+      const already = asked.includes(qi);
+      return h('button', { type: 'button', class: 'ivq' + (already ? ' is-done' : ''), disabled: already || !canAsk,
+        onClick: () => {
+          if (already || !canAsk) return;                          // 이미 한 질문·잠긴 질문은 표정이 바뀌지 않는다
+          let ok = false;
+          commit((x) => { ok = L.ask(x, turn, qi); });
+          if (!ok) return;
+          R.sound.play(19); R.sound.play(20);                      // 질문 선택 → 새 진술 기록 (20은 data/sfx.js delay)
+          ivPrev = ivFace[turn]; ivFace[turn] = qa.face || 'base';  // 표정이 바뀌는 곳은 여기 한 곳뿐
+          ivSay[turn] = qa.lines; ivFlash = true;
+          R.app.render();
+        } },
+      h('span', { class: 'ivq-no mono' }, 'Q' + (qi + 1) + '.'),
+      h('span', { class: 'ivq-text' }, qa.q.replace(/^Q\d\.\s*/, '')),
+      already ? h('span', { class: 'ivq-done mono' }, '기록됨') : null);
+    });
+
+    /* 진술 기록 — 질문 목록 아래에 접어 둔다. 질문은 위, 대답은 안쪽으로 들여 구분 */
     const rec = asked.length ? asked.map((qi) => {
       const qa = d.qa[qi];
       return h('div', { class: 'rec' },
@@ -634,13 +703,8 @@ window.R01 = window.R01 || {};
           h('strong', null, who === '플레이어' ? '나' : R.staffName(who)), ' ' + line))));
     }) : [h('p', { class: 'muted rec-empty' }, '아직 진술을 받지 않았습니다.')];
     setTimeout(() => { const box = document.querySelector('.iv-rec'); if (box) box.scrollTop = box.scrollHeight; }, 0);
-    const canAsk = viewWho === turn;
-    const qs = canAsk ? d.qa.map((qa, qi) => button(qa.q, () => {
-      let ok = false;
-      commit((x) => { ok = L.ask(x, turn, qi); });
-      if (ok) { R.sound.play(19); R.sound.play(20); }       // 질문 선택 → 새 진술 기록 (20은 data/sfx.js delay)
-    },
-      { small: true, disabled: asked.includes(qi) })) : [];
+    if (!ivTimer) ivTimer = setInterval(ivTick, 1000);
+
     const nextHint = !canAsk && turn && s['interview_' + viewWho + '_done']
       ? h('p', { class: 'iv-next' }, '다음 직원: ', h('strong', null, R.STAFF[turn].name), ' — 왼쪽 목록에서 선택하세요.') : null;
     return h('section', { class: 'panel' },
@@ -650,15 +714,22 @@ window.R01 = window.R01 || {};
       h('div', { class: 'iv' },
         h('div', { class: 'iv-list' }, list),
         h('div', { class: 'iv-main' },
-          h('div', { class: 'iv-head' }, h('span', { class: 'mono' }, 'INTERROGATION RECORD · REC'),
+          h('div', { class: 'iv-head' },
+            h('span', { class: 'mono iv-head-rec' }, 'INTERROGATION RECORD · ',
+              h('span', { class: 'iv-dot', 'aria-hidden': 'true' }), ' REC ',
+              h('span', { class: 'iv-timer' }, mmss(Math.floor((Date.now() - ivOpenAt) / 1000)))),
             h('span', { class: 'mono muted' }, 'STATEMENT ' + asked.length + ' / 4')),
-          h('div', { class: 'iv-who' }, P.staffPhoto(viewWho, 72),
-            h('div', null, h('p', { class: 'mono iv-tag' }, 'EMPLOYEE 0' + (ORDER.indexOf(viewWho) + 1) + ' · 심문'),
-              h('p', { class: 'iv-name' }, st.name), h('p', { class: 'iv-meta' }, st.age + '세 · ' + st.role))),
-          // 질문은 위에 고정, 받은 진술은 그 아래로 이어진다 (새 진술이 보이도록 아래로 스크롤)
-          qs.length ? h('div', { class: 'qs' }, qs) : null,
+          h('div', { class: 'iv-stage' }, portrait,
+            h('div', { class: 'iv-info' },
+              h('p', { class: 'mono iv-tag' }, 'EMPLOYEE 0' + (ORDER.indexOf(viewWho) + 1) + ' · 심문'),
+              h('p', { class: 'iv-name' }, st.name),
+              h('p', { class: 'iv-meta' }, st.age + '세 · ' + st.role),
+              bubble)),
+          h('div', { class: 'qs ivq-list' }, qs),
           nextHint,
-          h('div', { class: 'iv-rec' }, rec))),
+          h('details', { class: 'iv-recwrap' },
+            h('summary', { class: 'mono' }, '진술 기록 보기'),
+            h('div', { class: 'iv-rec' }, rec)))),
       h('div', { class: 'row end' },
         h('span', { class: 'mono muted' }, 'STATEMENTS ' + total + ' / 12'),
         button('2차 조사 시작 →', () => commit((x) => L.go(x, '05')), { primary: true, disabled: !s.interview_completed })));
@@ -734,7 +805,6 @@ window.R01 = window.R01 || {};
       if (res.result === 'success') {
         comboMsg = { ok: true, text: R.TEXT.newClue, card: R.CONNECTIONS[res.id].card };
         R.sound.play(24); R.sound.play(25);                      // 조합 성공 → NEW 카드 (25는 data/sfx.js delay)
-        if (res.id === 'C01' && s.page === '03') P.ramiEvent('suspect');   // 1차 조사 중 C01 이후
         if (res.id === 'C07') P.ramiEvent('found');                         // C07 성공 시
       } else { comboMsg = { ok: false, text: R.TEXT.wrongPair }; R.sound.play(23); }
       draw();

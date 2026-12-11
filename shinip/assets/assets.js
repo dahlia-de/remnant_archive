@@ -10,6 +10,7 @@ R01.ASSETS = {
   ramiBasic: 'assets/img/rami-basic.png',          // 인트라넷 UI/래미/래미_기본.png (대화창 기본 표정)
   ramiMeaningful: 'assets/img/rami-meaningful.png', // 인트라넷 UI/래미/래미_의미심장.png — 지금은 쓰는 곳이 없다 (2차 조사 진입 대사를 뺌)
   ramiRealize: 'assets/img/rami-realize.png',      // 인트라넷 UI/래미/래미_깨달음.png (제한구역)
+  ramiJoy: 'assets/img/rami-joy.png',              // 인트라넷 UI/래미/래미_기쁨.png (안내 중 기뻐하는 표정 — 새 단서 안내)
   ramiChat: 'assets/img/rami-chat.png',            // 인트라넷 UI/래미_대화창/래미_대화창_1.png (AI 창 위로 내민 래미만 잘라 씀)
   ramiBubble: 'assets/img/rami-bubble.png',        // 래미/래미대화.png (수색 말풍선 틀 — '래미' 이름표와 ▶ 가 그림에 있다)
   /* 안내 중 래미 — 가리키는 네 방향. js/tutorial.js 가 대상 자리를 보고 알아서 고른다 (파일 이름 끝이 방향) */
@@ -79,6 +80,30 @@ R01.STAFF_PHOTOS = {
   A: 'assets/img/staff-a.jpg',
   B: 'assets/img/staff-b.jpg',
   C: 'assets/img/staff-c.jpg'
+};
+
+/* 심문 화면 직원 표정 (1257x1600, 투명 바탕). 원본은 저장소의 `직원/` 폴더 — 이름만 영문으로 바꾼 사본이다.
+   어떤 질문에 어떤 표정이 나오는지는 data/text.js 의 qa 항목에 적힌 face 가 정한다.
+   왼쪽 목록의 동그란 사진도 여기 base 를 얼굴만 잘라서 쓴다 (css .emp-face) */
+R01.STAFF_FACES = {
+  A: {                                               // 엘리넛 쇼
+    base: 'assets/img/staff/a-base.png',             // 엘리넛_쇼_01_기본표정.png
+    doubt: 'assets/img/staff/a-doubt.png',           // 엘리넛_쇼_02_의문.png
+    pleased: 'assets/img/staff/a-pleased.png',       // 엘리넛_쇼_03_흡족.png
+    flustered: 'assets/img/staff/a-flustered.png'    // 엘리넛_쇼_04_당황.png
+  },
+  B: {                                               // 마거릿 베일
+    base: 'assets/img/staff/b-base.png',             // 마거릿_베일_01_기본표정.png
+    surprised: 'assets/img/staff/b-surprised.png',   // 마거릿_베일_02_놀람.png
+    upset: 'assets/img/staff/b-upset.png',           // 마거릿_베일_03_속상.png
+    calm: 'assets/img/staff/b-calm.png'              // 마거릿_베일_04_담담.png
+  },
+  C: {                                               // 피터 하그리브스
+    base: 'assets/img/staff/c-base.png',             // 피터_하그리브스_01_기본표정.png
+    weary: 'assets/img/staff/c-weary.png',           // 피터_하그리브스_02_질림.png
+    flat: 'assets/img/staff/c-flat.png',             // 피터_하그리브스_03_덤덤.png
+    doubt: 'assets/img/staff/c-doubt.png'            // 피터_하그리브스_04_의문.png
+  }
 };
 
 /* 사원증 사진 4종: 원본은 저장소의 `아바타/아바타-01~04.jpg`.

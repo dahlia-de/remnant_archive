@@ -7,7 +7,9 @@
          'confirm' = 대사창 [확인]으로 넘어간다
    face  'point'   = 대상을 가리키는 래미. 네 방향 그림 중 어느 것을 쓸지는 js/tutorial.js 가
                      그때의 대상 자리를 보고 고른다 (여기서 방향을 정하지 않는다)
-         'basic'   = 가리키지 않는 기본 래미 */
+         'basic'   = 가리키지 않는 기본 래미
+         'joy'     = 기뻐하는 래미 (새 단서가 열렸을 때)
+                     'point' 말고는 모두 고정 표정이다. 새 표정을 쓰려면 js/tutorial.js 의 FACE 에 한 줄 더한다 */
 window.R01 = window.R01 || {};
 (function (R) {
   /* 화면에 '보이는 마지막' 요소를 집는다. My Archive 같은 창은 화면 위에 덧씌워지므로,
@@ -61,10 +63,10 @@ window.R01 = window.R01 || {};
        이미 C01을 조합해 둔 상태면 마지막 단계만 보여 준다 (5절 예외) */
     combo: [
       { say: 'comboOpen', target: 'archiveBtn', mode: 'click',   face: 'point' },
-      { say: 'comboPick', target: 'add03A',     mode: 'click',   face: 'point' },
-      { say: null,        target: 'add03B',     mode: 'click',   face: 'point', keepText: true },
+      { say: 'comboPick', target: 'add03B',     mode: 'click',   face: 'point' },
+      { say: 'comboPick2', target: 'add03A',    mode: 'click',   face: 'point' },
       { say: 'comboRun',  target: 'combineBtn', mode: 'click',   face: 'point' },
-      { say: 'comboDone', target: 'comboTab',   mode: 'confirm', face: 'basic', last: true }
+      { say: 'comboDone', target: 'comboTab',   mode: 'click',   face: 'joy',   last: true }
     ]
   };
 })(window.R01);

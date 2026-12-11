@@ -565,6 +565,19 @@ ok(L.clue('06DE').name === '계정 이력 및 시스템 감사 로그', 'D85 06-
 
   ['intranet', 'search1', 'combo'].forEach((k) => ok(tutData.includes(k + ': ['), '튜토리얼 ' + k + ' 단계가 있음'));
   ok(tutData.includes('03A') && tutData.includes('03B'), 'C01 조합 안내가 03A·03B 를 가리킴');
+  /* 자료 이름이 서로 겹치지 않게, 짧고 분명한 [CCTV 기록](03B)을 먼저 누르게 한다 */
+  ok(tutData.indexOf("'add03B'") < tutData.indexOf("'add03A'"), '조합 안내가 CCTV 기록(03B)을 먼저 가리킴');
+  ok(ran.indexOf('CCTV 기록 옆') < ran.indexOf('직원 명부 및 업무 기록'), '대사도 CCTV 기록을 먼저 부름');
+  ok(ran.includes('직원 명부 및 업무 기록') && !/직원 명부 옆/.test(ran), '자료 이름을 화면에 적힌 그대로 부름');
+  /* 두 자료를 가리킬 때 래미가 같은 말을 두 번 하지 않는다 — 가리키는 자료마다 대사가 따로 있다 */
+  ok(R.RAMI.tutorial.comboPick && R.RAMI.tutorial.comboPick2 && R.RAMI.tutorial.comboPick !== R.RAMI.tutorial.comboPick2,
+    '조합 안내 대사가 자료마다 따로 있음');
+  ok(/CCTV 기록 옆/.test(R.RAMI.tutorial.comboPick) && !/직원 명부/.test(R.RAMI.tutorial.comboPick),
+    '첫 대사는 CCTV 기록만 말함');
+  ok(/직원 명부 및 업무 기록 옆/.test(R.RAMI.tutorial.comboPick2) && !/CCTV/.test(R.RAMI.tutorial.comboPick2),
+    '두 번째 대사는 직원 명부 및 업무 기록만 말함');
+  ok(/say: 'comboPick2', target: 'add03A'/.test(tutData) && !/keepText/.test(tutData),
+    '두 번째로 가리킬 때 앞 대사를 그대로 쓰지 않는다');
   ok(tutData.includes('.combo-run'), '조합하기 버튼 선택자가 있음');
   ok(tutData.includes('.tab-combo'), '단서 조합 탭 선택자가 있음');
 
@@ -579,8 +592,22 @@ ok(L.clue('06DE').name === '계정 이력 및 시스템 감사 로그', 'D85 06-
   ok(dirKeys.every((k) => R.ASSETS[k] && fs.existsSync(path.join(dir, R.ASSETS[k]))), '래미 화살표 네 방향 그림이 모두 있음');
   ok(!R.ASSETS.ramiPoint && !R.ASSETS.ramiPointUp, '방향이 없는 옛 그림 키는 쓰지 않음');
   ok(/ramiPoint' \+ \(down \? 'U' : 'D'\) \+ \(tcx >= fcx \? 'R' : 'L'\)/.test(tutJs), '대상 자리를 보고 방향을 고름');
-  ok(!/face: '(?!point'|basic')/.test(tutData) && tutData.includes("face: 'point'") && tutData.includes("face: 'basic'"),
-    '단계에는 방향을 적지 않는다 (point·basic 만)');
+  /* 단계의 face 는 'point'(자리를 보고 방향을 고름) 아니면 js/tutorial.js 의 FACE 에 적힌 고정 표정 이름 */
+  const faceVals = (tutData.match(/face: '[^']+'/g) || []).map((m) => m.slice(7, -1));
+  const facePairs = [...((tutJs.match(/const FACE = \{([^}]*)\}/) || [, ''])[1])
+    .matchAll(/(\w+)\s*:\s*'(\w+)'/g)].map((m) => [m[1], m[2]]);   // ['basic','ramiBasic'] 꼴
+  const fixedNames = facePairs.map((f) => f[0]);
+  ok(faceVals.length > 0 && faceVals.every((v) => v === 'point' || fixedNames.includes(v)),
+    "단계의 face 는 'point' 아니면 FACE 의 고정 표정 이름");
+  ok(!faceVals.some((v) => /^(U|D)[RL]$/.test(v) || v.indexOf('ramiPoint') === 0), '단계에는 방향을 적지 않는다');
+  ok(faceVals.includes('point') && faceVals.includes('basic'), "point·basic 을 모두 쓴다");
+  /* 고정 표정 그림이 모두 실제로 있다 (기쁨 표정 포함) */
+  ok(facePairs.length > 0 && facePairs.every(([, key]) => R.ASSETS[key] && fs.existsSync(path.join(dir, R.ASSETS[key]))),
+    'FACE 의 고정 표정 그림이 모두 있음');
+  ok(fixedNames.includes('joy') && R.ASSETS.ramiJoy, '기뻐하는 래미 그림이 있음');
+  /* 새 단서 안내는 기뻐하는 래미로, [확인] 없이 [단서 조합] 탭을 눌러 끝낸다 */
+  ok(/say: 'comboDone'[^}]*mode: 'click'[^}]*face: 'joy'/.test(tutData),
+    '새 단서 안내가 기쁨 표정 + 탭을 눌러 진행');
   ok(tutCss.includes('.tut-box.flip'), '대상이 왼쪽이면 래미를 오른쪽에 세우는 규칙이 있음');
 
   /* 4절 공통 연출 */
@@ -610,6 +637,62 @@ ok(L.clue('06DE').name === '계정 이력 및 시스템 감사 로그', 'D85 06-
     ok(!/Edward Miller|에드워드 밀러/.test(txt), '튜토리얼 파일 ' + i + ' 에 전임자 실명 없음');
     ok(!/SELF ARCHIVE SYSTEM/.test(txt), '튜토리얼 파일 ' + i + ' 에 금지 문자열 없음');
   });
+}
+
+/* ── 심문 화면 (04): 직원 표정 12장, 질문별 표정, 표정이 바뀌는 때 ── */
+{
+  const rd = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const pg = rd('js/pages.js');
+  const css = rd('css/base.css');
+  const ORDER = ['A', 'B', 'C'];
+
+  /* 표정 그림: 세 사람 × 네 가지가 모두 있고, 파일도 실제로 있다 */
+  ok(R.STAFF_FACES && ORDER.every((w) => R.STAFF_FACES[w] && Object.keys(R.STAFF_FACES[w]).length === 4), '직원마다 표정 그림 네 가지');
+  const faceFiles = ORDER.flatMap((w) => Object.values(R.STAFF_FACES[w]));
+  ok(faceFiles.length === 12 && faceFiles.every((src) => fs.existsSync(path.join(dir, src))), '표정 그림 12장이 모두 있음');
+  ok(ORDER.every((w) => R.STAFF_FACES[w].base), '직원마다 기본 표정(base)이 있음');
+  ok(ORDER.every((w) => R.STAFF_PHOTOS[w] && fs.existsSync(path.join(dir, R.STAFF_PHOTOS[w]))), '예전 직원 사진(STAFF_PHOTOS)도 그대로 있음');
+
+  /* 질문마다 표정이 정해져 있고, 그 이름이 그 직원의 표정 목록에 있다 */
+  ORDER.forEach((w) => {
+    const qa = R.INTERVIEW[w].qa;
+    ok(qa.length === 4 && qa.every((x) => x.face && R.STAFF_FACES[w][x.face]), w + ' 질문 네 개에 모두 있는 표정이 적혀 있음');
+    ok(typeof R.INTERVIEW[w].intro === 'string' && R.INTERVIEW[w].intro.length > 0, w + ' 질문 전 말풍선 대사(intro)가 있음');
+  });
+  ok(R.INTERVIEW.B.intro === '명부는 정해진 절차에 따라 관리합니다.', '마거릿 베일의 첫 대사는 시안 그대로');
+  ok(R.INTERVIEW.A.qa.map((x) => x.face).join() === 'doubt,pleased,base,flustered', '엘리넛 쇼 Q1~Q4 표정');
+  ok(R.INTERVIEW.B.qa.map((x) => x.face).join() === 'surprised,calm,upset,base', '마거릿 베일 Q1~Q4 표정');
+  ok(R.INTERVIEW.C.qa.map((x) => x.face).join() === 'flat,doubt,weary,flat', '피터 하그리브스 Q1~Q4 표정');
+
+  /* 표정은 질문을 누른 뒤에만 바뀐다 — 그리는 곳은 ivFace 만 보고, 바꾸는 곳은 L.ask 가 성공한 직후 한 곳뿐 */
+  const iv = pg.slice(pg.indexOf('04 심문 (prd 4-3)'), pg.indexOf('07 최종 추론·엔딩은 js/finale.js'));
+  ok(/ivSrc\(viewWho, face\)/.test(iv) && /const face = ivFace\[viewWho\]/.test(iv), '초상화는 ivFace 만 보고 그린다');
+  /* 왼쪽 목록의 동그란 사진은 예전 그대로 — 표정 그림을 잘라 쓰지 않는다 */
+  ok(/P\.staffPhoto\(w, 44\)/.test(iv) && !/staffFace/.test(pg), '목록 사진은 예전 P.staffPhoto 로 그린다');
+  ok(!/emp-face/.test(pg) && !/emp-face/.test(css), '목록 사진을 잘라 쓰던 .emp-face 는 없앴다');
+  ok(/\.emp\.locked \.avatar\{/.test(css), '잠긴 직원은 사진까지 흐리게');
+  ok(/ok = L\.ask\(x, turn, qi\)[\s\S]{0,260}ivFace\[turn\] = qa\.face/.test(iv), '표정은 L.ask 가 성공한 직후에만 바뀐다');
+  ok((iv.match(/ivFace\[[a-zA-Z]+\] =/g) || []).length === 2, '표정을 바꾸는 곳은 질문 성공·직원 바뀜 두 곳뿐');
+  ok(!/mouseenter|mouseover|onMouseover|onMouseenter|onFocus/i.test(iv), '마우스를 올리거나 초점이 가도 표정이 바뀌지 않는다');
+  ok(/if \(already \|\| !canAsk\) return;/.test(iv), '이미 한 질문·잠긴 질문은 눌러도 아무 일이 없다');
+  /* 화면에만 있는 상태 — 저장 데이터에는 들어가지 않는다 (새로고침하면 기본 표정) */
+  ok(!Object.keys(L.newState()).some((k) => /face|ivSay|ivFace/i.test(k)), '표정은 저장 데이터에 넣지 않는다');
+  ok(/ivOpenWho !== viewWho[\s\S]{0,200}ivFace\[viewWho\] = 'base'/.test(iv), '다른 직원을 고르면 기본 표정으로 시작한다');
+  /* 표정 그림 12장은 심문 화면에 들어올 때 미리 불러 둔다 */
+  ok(/new Image\(\)\.src = R\.STAFF_FACES/.test(iv) && /ivPreload\(\);/.test(iv), '심문 화면에 들어올 때 표정 그림을 미리 불러 둔다');
+  /* REC 시간은 매초 다시 그리지 않고 글자만 바꾼다 */
+  ok(/setInterval\(ivTick/.test(iv) && /querySelector\('\.iv-timer'\)/.test(iv) && !/setInterval[\s\S]{0,80}R\.app\.render/.test(iv),
+    'REC 시간은 글자만 바꾼다 (매초 다시 그리지 않는다)');
+
+  /* 화면 구성: 시안의 칸들이 모두 있다 */
+  ['iv-stage', 'iv-portrait', 'iv-bubble', 'ivq-list', 'iv-recwrap', 'iv-dot'].forEach((c) =>
+    ok(iv.includes("'" + c) || iv.includes(c + "'") || iv.includes(c + ' '), '심문 화면에 .' + c + ' 가 있음'));
+  ['.iv-stage', '.iv-portrait', '.iv-face', '.iv-bubble', '.ivq', '.ivq.is-done', '.iv-recwrap'].forEach((c) =>
+    ok(new RegExp(c.replace(/\./g, '\\.') + '(?![\\w-])').test(css), 'css 에 ' + c + ' 가 있음'));
+  ok(/INTERROGATION RECORD · /.test(iv) && /STATEMENT ' \+ asked\.length \+ ' \/ 4/.test(iv), '머리줄이 REC 와 STATEMENT n / 4');
+  ok(/'기록됨'/.test(iv) && /ivq' \+ \(already \? ' is-done'/.test(iv), '이미 한 질문은 [기록됨]');
+  ok(/'진술 기록 보기'/.test(iv) && /h\('details'/.test(iv), '진술 기록은 접어 둔다');
+  ok(!/facetag/.test(pg) && !/facetag/.test(css), '초상화 옆 표정 이름 태그는 없앴다');
 }
 
 console.log(`pass ${pass} / fail ${fail}`);

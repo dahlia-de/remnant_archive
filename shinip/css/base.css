@@ -79,11 +79,12 @@ button,input{font:inherit;color:inherit}
 .map-room.closed{cursor:not-allowed;color:var(--dim);border-style:dashed;background:repeating-linear-gradient(135deg,rgba(255,255,255,.02) 0 8px,transparent 8px 16px)}
 .map-lock{font-size:10px;letter-spacing:.2em;color:var(--dim)}
 /* [수색완료] 표시 (D39) */
-.done-badge{display:inline-block;font-size:11px;letter-spacing:.08em;color:#00112b;background:var(--accent);border-radius:4px;padding:2px 8px;font-weight:700}
+.done-badge{display:inline-block;font-size:11px;letter-spacing:.08em;color:#00112b;background:var(--accent);border-radius:4px;border:1px solid transparent;padding:2px 8px;font-weight:700}   /* 투명 테두리: 테두리가 있는 .progress·.aid 와 높이를 맞춘다 */
 .done-badge.progress{color:var(--neon);background:rgba(46,230,214,.1);border:1px solid rgba(46,230,214,.5)}
-.done-badge.note{color:#ffcf5a;background:rgba(255,207,90,.08);border:1px solid rgba(255,207,90,.5)}
-.map-badges{position:absolute;top:10px;right:10px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:calc(100% - 20px)}
-.map-room:has(.done-badge:not(.progress):not(.note)){border-color:rgba(63,182,139,.6)}
+/* [보조자료 있음] 표시. 클래스 이름은 .aid 다 — .note 는 아래 보조자료 창이 쓰는 이름이라, 같이 쓰면 그 창의 padding:12px 까지 딸려 와 표가 커진다 */
+.done-badge.aid{color:#ffcf5a;background:rgba(255,207,90,.08);border:1px solid rgba(255,207,90,.5)}
+.map-badges{position:absolute;top:10px;right:10px;display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:flex-end;gap:4px;max-width:calc(100% - 20px)}
+.map-room:has(.done-badge:not(.progress):not(.aid)){border-color:rgba(63,182,139,.6)}
 /* 머리줄 My Archive 버튼 (수색·심문·최종 추론 어디서나) */
 .archive-btn{display:inline-flex;align-items:center;gap:8px;border-color:rgba(46,230,214,.55)}
 .archive-count{min-width:22px;padding:0 6px;border-radius:999px;background:rgba(46,230,214,.18);color:var(--neon);font-size:12px;text-align:center}
@@ -187,14 +188,16 @@ button,input{font:inherit;color:inherit}
 .joint-block .mono{letter-spacing:.24em;color:var(--neon)}
 @media (prefers-reduced-motion:reduce){.seq-row,.seq-human,.seq-note{animation:none}.ending-screen.glitch{animation:none}}
 
-/* 심문 (prd 4-3) */
-.iv{display:grid;grid-template-columns:260px 1fr;gap:18px}
-@media (max-width:760px){.iv{grid-template-columns:1fr}}
-.iv-list{display:flex;flex-direction:column;gap:8px}
-.emp{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer}
-.emp.on{border-color:var(--accent);background:rgba(63,182,139,.08)}
+/* 심문 (prd 4-3) — 화면은 `직원/데모v3 면담 UI.png` 시안 */
+.iv{display:grid;grid-template-columns:300px 1fr;gap:18px;align-items:start}
+@media (max-width:860px){.iv{grid-template-columns:1fr}}
+.iv-list{display:flex;flex-direction:column;gap:10px}
+.emp{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.emp.on{border-color:var(--accent);background:rgba(63,182,139,.08);box-shadow:0 0 0 1px rgba(63,182,139,.3)}
 .emp:hover:not([disabled]),.emp:focus-visible{outline:none;border-color:var(--neon)}
 .emp.locked{opacity:.45;cursor:not-allowed}
+/* 목록의 동그란 사진은 예전 그대로 (.avatar + STAFF_PHOTOS). 잠긴 직원만 사진까지 흐리게 */
+.emp.locked .avatar{filter:grayscale(1) brightness(.55)}
 .emp-text{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
 .emp-name{font-weight:700}
 .emp-role{font-size:12px;color:var(--muted)}
@@ -202,16 +205,57 @@ button,input{font:inherit;color:inherit}
 .emp-bar span{display:block;height:100%;background:var(--accent)}
 .emp-state{font-size:11px;color:var(--muted)}
 .emp.on .emp-state{color:var(--accent)}
-.iv-main{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;background:#0f141b;overflow:hidden}
-.iv-head{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:.14em;color:var(--accent)}
-.iv-who{display:flex;align-items:center;gap:16px;padding:16px;border-bottom:1px solid var(--line)}
-.iv-name{font-size:20px;font-weight:700}
-.iv-rec{display:flex;flex-direction:column;gap:14px;padding:16px;max-height:340px;overflow:auto;font-size:14px}
+.iv-main{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:#0f141b;overflow:hidden}
+.iv-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:.14em;color:var(--accent)}
+.iv-head-rec{white-space:nowrap}
+.iv-dot{display:inline-block;width:8px;height:8px;margin:0 2px 0 4px;vertical-align:middle;border-radius:50%;background:var(--warn);animation:ivRec 1.6s steps(1,end) infinite}
+@keyframes ivRec{0%,62%{opacity:1}63%,100%{opacity:.25}}
+/* 무대 — 은은한 격자 바탕에 큰 초상화(왼쪽)와 이름·말풍선(오른쪽) */
+.iv-stage{display:grid;grid-template-columns:38% 1fr;gap:22px;align-items:end;padding:18px 20px 0;border-bottom:1px solid var(--line);background-color:#0a1016;
+  background-image:repeating-linear-gradient(0deg,rgba(46,230,214,.05) 0 1px,transparent 1px 30px),repeating-linear-gradient(90deg,rgba(46,230,214,.05) 0 1px,transparent 1px 30px),radial-gradient(130% 95% at 22% 100%,rgba(46,230,214,.08),transparent 62%)}
+.iv-portrait{position:relative;min-width:0;height:clamp(260px,30vw,380px)}
+/* 초상화는 아래쪽이 배경으로 서서히 사라진다 */
+.iv-face{position:absolute;left:50%;bottom:0;height:100%;width:auto;max-width:none;transform:translateX(-50%);image-rendering:pixelated;
+  -webkit-mask-image:linear-gradient(180deg,#000 68%,rgba(0,0,0,0) 100%);mask-image:linear-gradient(180deg,#000 68%,rgba(0,0,0,0) 100%)}
+/* 표정이 바뀐 그 순간에만: 새 표정이 떠오르고 앞 표정은 뒤에서 늦게 사라진다 (빈 칸이 생기지 않게) */
+.iv-face.is-change{animation:ivFaceIn .22s ease-out}
+.iv-face-prev{animation:ivFaceOut .22s ease-in forwards}
+@keyframes ivFaceIn{from{opacity:0}to{opacity:1}}
+@keyframes ivFaceOut{0%,70%{opacity:1}100%{opacity:0}}
+.iv-info{min-width:0;align-self:center;padding:8px 0 20px}
+.iv-tag{font-size:11px;letter-spacing:.14em;color:var(--accent)}
+.iv-name{font-size:26px;font-weight:700;line-height:1.25;margin-top:4px}
+.iv-meta{font-size:13px;color:var(--muted);margin-top:2px}
+/* 말풍선 — 질문 전에는 그 직원의 첫 대사, 질문 뒤에는 가장 최근 대답 */
+.iv-bubble{margin-top:14px;display:flex;flex-direction:column;gap:14px;padding:14px 16px;border:1px solid rgba(46,230,214,.35);border-radius:12px;background:rgba(9,19,25,.7)}
+.iv-line-who{font-size:11px;letter-spacing:.2em;color:var(--muted);margin-bottom:6px}
+.iv-line-text{font-size:16px;font-weight:700;line-height:1.55}
+.iv-line.is-me .iv-line-who{color:var(--dim)}
+.iv-line.is-me .iv-line-text{color:var(--muted);font-weight:400;font-size:15px}
+/* 질문 목록 — 이미 한 질문은 점선 테두리에 [기록됨] */
+.ivq-list{display:flex;flex-direction:column;gap:10px;padding:16px 18px;margin:0;background:#0c1117;border-bottom:1px solid var(--line)}
+.ivq{display:flex;align-items:flex-start;gap:14px;width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:#111820;color:var(--text);font:inherit;text-align:left;line-height:1.55;cursor:pointer}
+.ivq:hover:not([disabled]),.ivq:focus-visible{outline:none;border-color:var(--neon);background:#13202a}
+.ivq[disabled]{cursor:default}
+.ivq-no{flex:none;color:var(--accent);font-size:13px;padding-top:2px}
+.ivq-text{flex:1;font-size:14px;font-weight:700}
+.ivq-done{flex:none;color:var(--dim);font-size:11px;letter-spacing:.1em;padding-top:3px}
+.ivq.is-done{border-style:dashed;background:transparent;color:var(--dim)}
+.ivq.is-done .ivq-no{color:rgba(63,182,139,.45)}
+.ivq.is-done .ivq-text{font-weight:400}
+/* 진술 기록 — 질문 목록 아래에 접어 둔다 */
+.iv-recwrap>summary{padding:12px 18px;font-size:12px;letter-spacing:.1em;color:var(--muted);cursor:pointer;list-style:none}
+.iv-recwrap>summary::-webkit-details-marker{display:none}
+.iv-recwrap>summary::before{content:'▸ ';color:var(--accent)}
+.iv-recwrap[open]>summary::before{content:'▾ '}
+.iv-recwrap>summary:hover{color:var(--neon)}
+.iv-rec{display:flex;flex-direction:column;gap:14px;padding:0 18px 16px;max-height:340px;overflow:auto;font-size:14px}
 .iv-rec .rec-q{color:var(--neon);font-size:13px;margin-bottom:4px}
 .iv-rec .rec-me{color:var(--muted)}
 .rec-empty{padding:16px 0;text-align:center}
-.iv-main .qs{padding:14px 16px;margin:0;border-bottom:1px solid var(--line);background:#0c1117}
-.iv-main .iv-next{margin:14px 16px 0}
+.iv-main .iv-next{margin:14px 18px 0}
+@media (max-width:860px){.iv-stage{grid-template-columns:1fr}.iv-portrait{height:250px}.iv-info{align-self:start;padding-top:0}}
+@media (prefers-reduced-motion:reduce){.iv-dot{animation:none}.iv-face.is-change,.iv-face-prev{animation:none}.iv-face-prev{display:none}}
 .side-tabs button{white-space:nowrap}
 .evi-meta.two{grid-template-columns:1fr 1fr}
 @media (max-width:640px){.map{grid-template-columns:1fr 1fr}.map-room.control{grid-column:auto}}
@@ -749,8 +793,6 @@ button,input{font:inherit;color:inherit}
 /* 심문: 다음 직원 안내, 나이·직책 줄, 질문/대답 구분 (D44) */
 .emp.next{border-color:var(--neon);box-shadow:0 0 12px rgba(46,230,214,.25)}
 .emp.next .emp-state{color:var(--neon)}
-.iv-tag{font-size:11px;letter-spacing:.14em;color:var(--accent)}
-.iv-meta{font-size:13px;color:var(--muted)}
 .iv-rec .rec{display:flex;flex-direction:column;gap:6px}
 .iv-rec .rec-q{display:flex;gap:10px;align-items:baseline;color:var(--text);font-weight:700;font-size:14px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:#141b25}
 .rec-mark{color:var(--neon);font-size:12px}

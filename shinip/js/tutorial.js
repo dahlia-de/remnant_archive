@@ -8,7 +8,7 @@
      target : () => Element|null  강조할 요소. 화면이 다시 그려져도 매번 새로 찾는다
      text   : 래미 대사
      mode   : 'click'(강조된 대상을 눌러야 진행) | 'confirm'(대사창 [확인]으로 진행)
-     face   : 'point'(대상을 가리키는 래미 — 방향은 자리를 보고 고른다) | 'basic'(기본 래미)
+     face   : 'point'(대상을 가리키는 래미 — 방향은 자리를 보고 고른다) | 그 밖에는 아래 FACE 의 고정 표정
      before/after : 단계 시작·끝에 할 일
      peek   : ms. 끝낸 뒤 강조를 잠시 걷어 화면 변화를 보여 준다 (입력은 계속 막는다) */
 window.R01 = window.R01 || {};
@@ -24,6 +24,11 @@ window.R01 = window.R01 || {};
     return d;
   }
   const px = (n) => Math.round(n) + 'px';
+
+  /* 안내 중 래미 표정. 'point' 만 대상 자리를 보고 네 방향 그림 중에서 고르고, 나머지는 여기 고정이다.
+     새 표정을 쓰려면 여기 한 줄 더하고 data/tutorial.js 단계의 face 에 그 이름을 적는다 */
+  const FACE = { basic: 'ramiBasic', joy: 'ramiJoy' };
+  const fixedFace = (st) => (st && st.face === 'point' ? null : (FACE[st && st.face] || 'ramiBasic'));
 
   T.running = () => !!live;
 
@@ -103,7 +108,7 @@ window.R01 = window.R01 || {};
         if (key === lastKey) return;
         lastKey = key;
         root.classList.add('no-target');
-        setFace('ramiBasic');                        // 가리킬 곳이 없으면 기본 래미
+        setFace(fixedFace(st) || 'ramiBasic');       // 가리킬 곳이 없으면 고정 표정(없으면 기본 래미)
         box.classList.remove('flip');
         bands[0].style.cssText = 'left:0;top:0;width:100%;height:100%';
         bands.slice(1).forEach((b) => { b.style.cssText = 'display:none'; });
@@ -146,7 +151,8 @@ window.R01 = window.R01 || {};
       box.classList.toggle('flip', flip);
       const fw = face.offsetWidth || 90;
       const fcx = flip ? bx + bw - fw / 2 : bx + fw / 2;          // 래미 그림의 가운데
-      if (st2.face === 'basic') setFace('ramiBasic');
+      const fix = fixedFace(st2);
+      if (fix) setFace(fix);
       else setFace('ramiPoint' + (down ? 'U' : 'D') + (tcx >= fcx ? 'R' : 'L'));
       box.style.cssText = 'left:' + px(bx) + ';top:' + px(by);
 
@@ -170,7 +176,7 @@ window.R01 = window.R01 || {};
       if (!st) { T.stop(); if (opts.onEnd) opts.onEnd(); return; }
       if (st.before) st.before();
       text.textContent = st.text;
-      if (st.face === 'basic' || !st.target) setFace('ramiBasic');   // 가리키는 그림은 place() 가 방향까지 골라 넣는다
+      if (fixedFace(st) || !st.target) setFace(fixedFace(st) || 'ramiBasic');   // 가리키는 그림은 place() 가 방향까지 골라 넣는다
       ok.hidden = st.mode === 'click';
       root.classList.toggle('mode-click', st.mode === 'click');
       place();
