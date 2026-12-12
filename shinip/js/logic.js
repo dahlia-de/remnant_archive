@@ -344,6 +344,61 @@ window.R01 = window.R01 || {};
       s.connection_C11 && s.connection_C13);                  // R-56
     return true;
   };
+  L.canReplayChoice = (s) => !!(s && s.ending_evaluation &&
+    (s.ending_id === 2 || s.ending_id === 3) && s.identity_revealed && s.c13_step_done);
+
+  L.choiceReplayPage = function (s) {
+    if (!L.canReplayChoice(s)) return null;
+    return s.ending_id === 2 && !s.disconnect_eligible ? '06' : '07';
+  };
+
+  L.replayChoice = function (s) {
+    const page = L.choiceReplayPage(s);
+    if (!page) return false;
+    s.page = page;
+    if (page === '06') {
+      // 조사 기록과 완료한 대조는 유지하고 최종 추론 화면만 닫는다.
+      s.final_deduction_started = false;
+      s.board_locked = false;
+      s.identity_check_started = false;
+      s.identity_revealed = false;
+      s.c13_step_open = false;
+      s.c13_step_done = false;
+      s.disconnect_eligible = false;
+      s.clue_06G_found = false;
+      s.clue_order = s.clue_order.filter((key) => key !== '06G');
+    }
+    s.ending_id = null;
+    s.ending_evaluation = false;
+    s.ending_postlude = null;
+    s.investigation_grade = null;
+    s.human04_result_revealed = false;
+    s.memory_transfer = false;
+    s.identity_disconnect = false;
+    return true;
+  };
+
+  L.restartSearch = function (previous) {
+    if (!previous || !previous.ending_evaluation) return null;
+    const s = L.newState();
+    Object.assign(s, {
+      page: '03',
+      opening_step: 'hired',
+      player_name: previous.player_name,
+      player_avatar: previous.player_avatar,
+      resume_submitted: previous.resume_submitted,
+      id_card_issued: previous.id_card_issued,
+      work_started_at: Date.now(),
+      intranet_intro_done: true,
+      tut_intranet_done: true,
+      tut_search1_done: true,
+      tut_combo_done: true,
+      security_code_correct: true,
+      briefing_done: true
+    });
+    return L.recompute(s);
+  };
+
   L.finalChoice = function (s, choice) {
     if (!s.c13_step_done || s.ending_evaluation) return false;
     if (choice === 'transfer') { s.memory_transfer = true; return L.resolveEnding(s, 2); }      // R-61

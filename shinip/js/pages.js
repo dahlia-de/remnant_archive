@@ -62,7 +62,7 @@ window.R01 = window.R01 || {};
 
   function notice(text, onNext) {
     const el = h('button', { type: 'button', class: 'notice', style: 'background-image:url(' + A.openingNotice + ')', onClick: onNext },
-      h('span', { class: 'notice-text' }, text), h('span', { class: 'notice-next', 'aria-hidden': 'true' }, '▶'));
+      h('span', { class: 'notice-text' }, text), h('span', { class: 'notice-next', 'aria-hidden': 'true' }, R.ui.dialogueAdvanceIcon()));
     setTimeout(() => el.focus(), 0);
     return el;
   }
@@ -156,7 +156,7 @@ window.R01 = window.R01 || {};
       const group = [].concat(lines[monoIndex]);   // 한 묶음(문단)의 줄들을 함께 보여 준다 (D66)
       const box = h('button', { type: 'button', class: 'mono-box', style: 'background-image:url(' + A.dialogueFrame + ')', onClick: next },
         h('span', { class: 'mono-text' }, group.map((line) => h('span', { class: 'mono-line' + (line.highlight ? ' highlight' : '') }, line.text || line))),
-        h('span', { class: 'notice-next', 'aria-hidden': 'true' }, '▶'));
+        h('span', { class: 'notice-next', 'aria-hidden': 'true' }, R.ui.dialogueAdvanceIcon()));
       setTimeout(() => box.focus(), 0);
       return h('div', { class: 'scene', style: 'background-image:url(' + A.monologueBg + ')' }, box);
     }
@@ -751,7 +751,7 @@ window.R01 = window.R01 || {};
       [1, 2, 3].map((id) => seen[id]
         ? card('ENDING 0' + id + ' — ' + R.ENDINGS[id].title, { tag: seen[id], sub: R.ENDINGS[id].ko })
         : locked(id)),
-      h('div', { class: 'row end' }, button('허브로 돌아가기', () => (s ? R.app.goDemo() : R.app.goHub()), { primary: true })));
+      h('div', { class: 'row end' }, button(s ? '다음페이지' : '허브로 돌아가기', () => (s ? R.app.goDemo() : R.app.goHub()), { primary: true })));
   };
 
   /* ---------- My Archive — 오른쪽 사이드바 (래미 AI 창과 같은 형태). 조합 화면은 4단계 ---------- */

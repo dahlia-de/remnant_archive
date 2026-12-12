@@ -7,7 +7,7 @@
    단계 하나의 모양 (data/tutorial.js 참고)
      target : () => Element|null  강조할 요소. 화면이 다시 그려져도 매번 새로 찾는다
      text   : 래미 대사
-     mode   : 'click'(강조된 대상을 눌러야 진행) | 'confirm'(대사창 [확인]으로 진행)
+     mode   : 'click'(강조된 대상을 눌러야 진행) | 'confirm'(대사창 진행 버튼으로 진행)
      face   : 'point'(대상을 가리키는 래미 — 방향은 자리를 보고 고른다) | 그 밖에는 아래 FACE 의 고정 표정
      before/after : 단계 시작·끝에 할 일
      peek   : ms. 끝낸 뒤 강조를 잠시 걷어 화면 변화를 보여 준다 (입력은 계속 막는다) */
@@ -75,9 +75,10 @@ window.R01 = window.R01 || {};
     const face = el('i', 'tut-face', box);
     const bubble = el('div', 'tut-bubble', box);
     const text = el('p', 'tut-text', bubble);
-    const ok = el('button', 'tut-ok', bubble);
+    const ok = el('button', 'tut-ok dialogue-advance-button', bubble);
     ok.type = 'button';
-    ok.textContent = (R.TUTORIAL && R.TUTORIAL.ui && R.TUTORIAL.ui.ok) || '확인';
+    ok.append(R.ui.dialogueAdvanceIcon());
+    ok.setAttribute('aria-label', '다음 대사');
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-live', 'polite');
     document.body.appendChild(root);
@@ -209,7 +210,7 @@ window.R01 = window.R01 || {};
       }
       e.preventDefault(); e.stopPropagation();
     };
-    /* 키보드도 막는다. 오버레이 안([확인])에서 누르는 것만 통과 */
+    /* 키보드도 막는다. 오버레이 안(진행 버튼)에서 누르는 것만 통과 */
     self.onKey = function (e) {
       if (self.dead || root.contains(e.target)) return;
       e.preventDefault(); e.stopPropagation();

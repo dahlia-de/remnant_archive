@@ -25,6 +25,10 @@ R01.ASSETS = {
   noiseGlitch: 'assets/img/noise-glitch.jpg',      // 3차 수색 진입 노이즈 (1600px)
   ending1Bg: 'assets/img/ending1-bg.jpg',          // 엔딩/엔딩1_복사.jpg (1600px로 줄임). 엔딩 1 연출 화면 배경
   ending2Bg: 'assets/img/ending2-bg.jpg',          // 엔딩/엔딩2-1.png (1600px jpg로 줄임). 엔딩 2 연출 화면 배경
+  // 엔딩 1·2 후일담 뒤 재생하는 CASE 02 예고 영상 (1280×720, 약 6.0초)
+  endingCase02Film: 'assets/video/ending-case02.mp4',
+  // 엔딩 3 전용 갈림길 그림 — 세 실험자가 한 화면에 보인다
+  endingCrossroads: 'assets/img/ending-crossroads.png',
   // 엔딩 3 연출 화면 배경은 사원증 아바타에 따라 나뉜다 (1600px jpg로 줄임)
   ending3BgG: 'assets/img/ending3-bg-g.jpg',       // 엔딩/엔딩3_g.png — 아바타-01·04 (player_avatar 0·3)
   ending3BgM: 'assets/img/ending3-bg-m.jpg',       // 엔딩/엔딩3_m.png — 아바타-02·03 (player_avatar 1·2)
