@@ -12,6 +12,12 @@ exe는 desktop/에서 `npm run dist`로 먼저 만들어 둔다. site는 exe가 
 실행: 저장소 루트에서"""
 import json, os, shutil, sys, zipfile
 
+# 한국어 Windows 콘솔(cp949)은 안내문에 쓰는 —·→ 같은 글자를 못 내보내 출력에서 터진다.
+# 파일을 만드는 일은 끝났는데 마지막 print 에서만 죽는 것을 막으려고 UTF-8로 고정한다.
+for _s in (sys.stdout, sys.stderr):
+    if hasattr(_s, 'reconfigure'):
+        _s.reconfigure(encoding='utf-8')
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(HERE, 'dist')
