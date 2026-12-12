@@ -49,12 +49,9 @@ window.R01 = window.R01 || {};
     const def = (R.TUTORIAL && R.TUTORIAL[name]) || [];
     const say = (R.RAMI && R.RAMI.tutorial) || {};
     const find = (R.TUTORIAL && R.TUTORIAL.find) || {};
-    let carried = '';
     return def.map((d) => {
-      const text = d.keepText ? carried : (say[d.say] || '');
-      if (!d.keepText) carried = text;
       return {
-        text: text,
+        text: say[d.say] || '',
         target: d.target ? find[d.target] : null,
         mode: d.mode,
         face: d.face,
