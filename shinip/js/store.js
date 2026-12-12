@@ -50,6 +50,17 @@ window.R01 = window.R01 || {};
     const g = S.loadGlobal(); delete g.progress[CASE_ID]; write(GLOBAL_KEY, g);
   };
 
+  S.replay = function (mode, previous) {
+    const L = R.logic;
+    const state = mode === 'replay-choice'
+      ? (L.replayChoice(previous) ? previous : null)
+      : L.restartSearch(previous);
+    if (!state) return null;
+    S.saveCase(state);
+    S.setStatus('in_progress');
+    return state;
+  };
+
   /* 공통 칸 */
   S.loadGlobal = function () {
     const g = read(GLOBAL_KEY) || {};

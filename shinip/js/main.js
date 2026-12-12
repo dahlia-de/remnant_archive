@@ -42,6 +42,13 @@ window.R01 = window.R01 || {};
     // 허브 [이어서 출근하기]에서 중간 세이브 파일을 고르면 ?mode=load&save=<id> (D43)
     let state = mode === 'load' ? S.loadSave(params.get('save')) : mode === 'new' ? null : S.loadCase();
     if (mode === 'load' && !state) state = S.loadCase();
+    if (mode === 'replay-choice' || mode === 'restart-search') {
+      const replay = S.replay(mode, state);
+      if (replay) {
+        state = replay;
+        freshStart = mode === 'restart-search';
+      }
+    }
     if (!state) {
       S.clearCase();                 // R-84: 진행 칸만 비운다. remnant.global은 그대로
       freshStart = true;
@@ -49,7 +56,10 @@ window.R01 = window.R01 || {};
       S.setStatus('in_progress');    // R-81: 시작할 때 in_progress
       S.saveCase(state);
     }
-    if (state.ending_evaluation && state.page !== 'collection') state.page = 'collection'; // R-82
+    const resumePostlude = state.ending_id === 3
+      ? ['participant-review', 'correction', 'correction-thought', 'crossroads', 'crossroads-final'].includes(state.ending_postlude)
+      : (state.ending_id === 1 || state.ending_id === 2) && ['case02-film', 'case02-title'].includes(state.ending_postlude);
+    if (state.ending_evaluation && !resumePostlude) state.page = 'collection'; // R-82
     // 새로고침했을 때 ?mode=new 가 다시 적용되지 않도록 주소에서 지운다 (?dev=1 도 남기지 않는다)
     if (mode || params.has('dev')) {
       params.delete('mode'); params.delete('save'); params.delete('dev');
@@ -93,7 +103,18 @@ window.R01 = window.R01 || {};
       if (DEV) root.append(devPanel(s));
     },
     goHub() { location.href = encodeURI(HUB_URL); },
-    goDemo() { location.href = encodeURI(DEMO_URL); }
+    goDemo() {
+      const state = app.state;
+      const query = new URLSearchParams();
+      if (state.ending_evaluation) {
+        query.set('restart', '1');
+        const seen = S.endingsSeen();
+        if (seen[2] && seen[3] && !seen[1]) query.set('remaining-ending', '1');
+      }
+      const replayPage = L.choiceReplayPage(state);
+      if (replayPage) query.set('choice', replayPage === '06' ? 'search' : '1');
+      location.href = encodeURI(DEMO_URL) + (query.size ? '?' + query : '');
+    }
   });
 
   /* ---------- 상단 진행 단계 표시줄 (수색 1부터). 이미 진행한 단계는 눌러서 돌아갈 수 있다 ---------- */

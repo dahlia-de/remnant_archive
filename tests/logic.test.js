@@ -52,6 +52,10 @@ function playTo06(opts = {}) {
   ok(L.finishBriefing(s), '브리핑 끝');
   ok(L.workClock({ work_started_at: 1000 }, 1000 + 75 * 60000) === '10:15', '근무 시각 09:00 + 경과');
   ok(L.go(s, '03'), '03 이동');
+  return searchTo06(s, opts);
+}
+
+function searchTo06(s, opts = {}) {
   ok(!L.go(s, '04'), 'R-12 03 자료 전 면담 불가');
   ['03A', '03B'].forEach((k) => L.openFromSearch(s, k));
   ok(L.openFromSearch(s, '05A').length === 0, '수색1에서 05-A 열람 불가');
@@ -693,6 +697,79 @@ ok(L.clue('06DE').name === '계정 이력 및 시스템 감사 로그', 'D85 06-
   ok(/'기록됨'/.test(iv) && /ivq' \+ \(already \? ' is-done'/.test(iv), '이미 한 질문은 [기록됨]');
   ok(/'진술 기록 보기'/.test(iv) && /h\('details'/.test(iv), '진술 기록은 접어 둔다');
   ok(!/facetag/.test(pg) && !/facetag/.test(css), '초상화 옆 표정 이름 태그는 없앴다');
+}
+
+// 데모 종료 안내의 두 경로로 엔딩 3 → 2 → 1을 순서대로 보고 다시 저장을 읽는다.
+{
+  for (const key of Object.keys(mem)) delete mem[key];
+  const first = playTo06({ c01: true, e05: true, s06: true });
+  connect(first, ['C04', 'C05', 'C06', 'C07', 'C08', 'C10', 'C11']);
+  ok(L.startFinal(first) && L.c13Try(first, '06DE').result === 'success' && L.finishC13(first), '다회차: 엔딩 3 최종 선택 준비');
+  ok(L.finalChoice(first, 'disconnect') && first.ending_id === 3, '다회차: 엔딩 3');
+  S.recordEnding(first.ending_id, first.investigation_grade);
+  first.page = 'collection';
+  S.saveCase(first);
+
+  const choice = S.replay('replay-choice', S.loadCase());
+  ok(choice && choice.page === '07' && choice.c13_step_done && choice.disconnect_eligible && choice.connection_C13 &&
+    !choice.ending_evaluation && !choice.identity_disconnect &&
+    JSON.stringify(choice.clue_order) === JSON.stringify(first.clue_order), '다회차: 조사 기록과 C13을 보존해 최종 선택 복원');
+  const savedChoice = S.loadCase();
+  ok(savedChoice.page === '07' && S.status() === 'in_progress' && S.endingsSeen()[3] === 'COMPLETE', '다회차: 선택 화면 저장 및 엔딩 3 기록 유지');
+  ok(L.finalChoice(savedChoice, 'transfer') && savedChoice.ending_id === 2, '다회차: 연결 차단도 열린 상태에서 엔딩 2');
+  S.recordEnding(savedChoice.ending_id, savedChoice.investigation_grade);
+  savedChoice.page = 'collection';
+  S.saveCase(savedChoice);
+
+  const restarted = S.replay('restart-search', S.loadCase());
+  ok(restarted && restarted.page === '03' && restarted.id_card_issued &&
+    restarted.player_avatar === first.player_avatar && restarted.player_name === first.player_name, '다회차: 사원증을 유지하고 1차 수색에서 시작');
+  ok(!restarted.clue_order.length && !restarted.parts_seen.length && !restarted.notes_read.length &&
+    !restarted.tried_pairs.length && !L.connCount(restarted) && !restarted.connection_C13 &&
+    !restarted.final_deduction_started, '다회차: 조사와 마지막 대조는 새 회차에서 초기화');
+  const savedRestart = S.loadCase();
+  ok(savedRestart.tut_search1_done && savedRestart.tut_combo_done, '다회차: 재시작 뒤 수색·첫 조합 튜토리얼 생략이 저장됨');
+  const newHire = L.newState();
+  ok(!newHire.tut_search1_done && !newHire.tut_combo_done, '새 입사: 수색·첫 조합 튜토리얼 유지');
+  const secondSearch = searchTo06(savedRestart, { c01: true, s06: true });
+  connect(secondSearch, ['C05', 'C06']);
+  ok(!secondSearch.connection_C07 && L.startFinal(secondSearch) && L.resolveEnding1(secondSearch) &&
+    secondSearch.ending_id === 1 && secondSearch.investigation_grade === 'COMPLETE', '다회차: C06 완료·C07 미완료로 엔딩 1 COMPLETE');
+  S.recordEnding(secondSearch.ending_id, secondSearch.investigation_grade);
+  secondSearch.page = 'collection';
+  S.saveCase(secondSearch);
+  const seen = S.endingsSeen();
+  ok(S.loadCase().ending_id === 1 && [1, 2, 3].every((id) => seen[id] === 'COMPLETE'), '다회차: 세 엔딩과 최고 등급을 저장 후 다시 읽음');
+  ok(!L.canReplayChoice(S.loadCase()) && S.replay('replay-choice', S.loadCase()) === null, '다회차: 엔딩 1에는 최종 선택 재진입 없음');
+}
+
+// 연결 차단이 잠긴 엔딩 2에서 돌아와 빠진 근거를 채우고 엔딩 3으로 이어간다.
+for (const solvedC13 of [false, true]) {
+  for (const key of Object.keys(mem)) delete mem[key];
+  const first = playTo06({ c01: true, e05: true, s06: true });
+  connect(first, ['C04', 'C05', 'C06', 'C07', 'C08', 'C11']);
+  const cluesBefore = first.clue_order.slice();
+  ok(L.startFinal(first), '엔딩 2 재조사: 첫 최종 추론 진입');
+  if (solvedC13) ok(L.c13Try(first, '06DE').result === 'success', '엔딩 2 재조사: C13을 성공한 회차');
+  ok(L.finishC13(first) && !first.disconnect_eligible && L.finalChoice(first, 'transfer'), '엔딩 2 재조사: C10 누락으로 기억 보존만 가능');
+  S.recordEnding(first.ending_id, first.investigation_grade);
+  first.page = 'collection';
+  S.saveCase(first);
+  ok(L.choiceReplayPage(S.loadCase()) === '06', '엔딩 2 재조사: 잠긴 회차는 3차 수색으로 복귀');
+  S.replay('replay-choice', S.loadCase());
+  const back = S.loadCase();
+  ok(back.page === '06' && !back.board_locked && !back.ending_evaluation && back.connection_C06 && back.connection_C07 &&
+    back.connection_C13 === solvedC13 && JSON.stringify(back.clue_order) === JSON.stringify(cluesBefore) &&
+    JSON.stringify(back.tried_pairs) === JSON.stringify(first.tried_pairs), '엔딩 2 재조사: 단서·일반 조합·대조 결과 및 시도를 유지');
+  connect(back, ['C10']);
+  ok(L.startFinal(back) && back.clue_order.filter((k) => k === '06G').length === 1, '엔딩 2 재조사: 근거 보완 후 최종 추론에 다시 진입');
+  if (!solvedC13) ok(L.c13Try(back, '06DE').result === 'success', '엔딩 2 재조사: 미완료 C13 보완');
+  ok(L.finishC13(back) && back.disconnect_eligible && L.finalChoice(back, 'disconnect') && back.ending_id === 3,
+    '엔딩 2 재조사: 연결 차단 해금 후 엔딩 3');
+  S.recordEnding(back.ending_id, back.investigation_grade);
+  S.saveCase(back);
+  ok(S.endingsSeen()[2] === 'COMPLETE' && S.endingsSeen()[3] === 'COMPLETE' && L.choiceReplayPage(S.loadCase()) === '07',
+    '엔딩 2 재조사: 두 엔딩 보존 및 엔딩 3은 최종 선택으로 복귀');
 }
 
 console.log(`pass ${pass} / fail ${fail}`);

@@ -37,11 +37,7 @@
   background:rgba(8,13,16,.96); border:1px solid rgba(86,240,205,.45); border-radius:10px;
   box-shadow:0 10px 32px rgba(0,0,0,.6); }
 .tut-text{ margin:0; font-size:clamp(12px,1.1vw,14px); line-height:1.62; color:var(--text,#e4f3ef); word-break:keep-all; }
-.tut-ok{ display:block; margin:11px 0 0 auto; padding:5px 18px; cursor:pointer; font:inherit;
-  font-size:clamp(11px,1vw,13px); font-weight:700; color:#04110e; background:rgba(86,240,205,.92);
-  border:0; border-radius:999px; }
-.tut-ok:hover{ background:rgba(120,248,216,.98); }
-.tut-ok:focus-visible{ outline:2px solid #fff; outline-offset:2px; }
+.tut-ok{ margin:6px 0 0 auto; }
 .tut-ok[hidden]{ display:none; }
 
 /* 대상이 아직 없을 때: 화면 전체를 덮고 대사창을 가운데 */

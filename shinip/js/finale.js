@@ -1,6 +1,6 @@
 /* 07 최종 추론·엔딩 (prd.md 5단계) — case01-logic.md 9~11절, dialogue.md 4·6절
    흐름: 신원 확인 → (정체 인식 실패) 엔딩 1 / (정체 인식) C13 최종 추론 모드 → 확인 창 → 최종 선택 → 엔딩
-   엔딩: 연출 → 결과 화면(하단 슬로건만) → 공동 연출(엔딩별 하단 문구 + 슬로건 블록, 한 번) → 엔딩 수집 (R-66) */
+   엔딩: 연출 → 결과 화면(하단 슬로건만) → 공동 연출(엔딩별 하단 문구 + 슬로건 블록, 한 번) → 정정 요청 → 갈림길 → 데모 종료 안내 */
 window.R01 = window.R01 || {};
 (function (R) {
   const { h, button, modal, toast } = R.ui;
@@ -29,9 +29,12 @@ window.R01 = window.R01 || {};
       h('p', { class: 'step mono' }, F.scan.label), h('h2', null, '최종 추론'), box, act);
     setTimeout(() => reveal(box, F.scan.lines.map((t) => h('p', { class: 'mono' }, '> ' + t)), 700, () => {
       if (!scanSfx && box.isConnected) { scanSfx = true; R.sound.play(27); }
-      act.append(s.identity_revealed
-        ? button('계속', () => { scanDone = true; R.app.render(); }, { primary: true })
-        : button(F.scan.toResult, () => commit((st) => { if (L.resolveEnding1(st)) R.store.recordEnding(1, st.investigation_grade); }), { primary: true }));
+      if (!box.isConnected) return;
+      if (s.identity_revealed) {
+        act.append(button('계속', () => { scanDone = true; R.app.render(); }, { primary: true }));
+      } else {
+        commit((st) => { if (L.resolveEnding1(st)) R.store.recordEnding(1, st.investigation_grade); });
+      }
     }), 0);
     return wrap;
   }
@@ -148,10 +151,159 @@ window.R01 = window.R01 || {};
     }), reduced() ? 0 : 1600);
   }
 
+  function postlude(next, label = F.toJoint, finish = false, accessibleLabel = label) {
+    return h('div', { class: 'row end' }, h('button', { type: 'button', class: label === null ? 'dialogue-advance-button' : 'btn primary', 'aria-label': accessibleLabel, onClick: () => {
+      commit((st) => {
+        st.ending_postlude = next;
+        if (finish) st.page = 'collection';
+      });
+      if (!finish) document.querySelector('.ending-postlude h2')?.focus({ preventScroll: true });
+    } }, label ?? R.ui.dialogueAdvanceIcon()));
+  }
+
+  function case02Film() {
+    const film = h('video', { playsinline: true, preload: 'auto', 'aria-label': '빈 의자와 모니터 속 실험자' });
+    const play = button('영상 재생', () => film.play().catch(() => {}), { primary: true });
+    play.classList.add('case02-play');
+    play.hidden = true;
+    const screen = h('section', { class: 'case02-screen case02-film' }, film, play);
+    let finishing = false;
+    function finish() {
+      if (finishing || !screen.isConnected) return;
+      finishing = true;
+      play.hidden = true;
+      screen.classList.add('case02-blackout');
+      setTimeout(() => {
+        if (!screen.isConnected) return;
+        commit((st) => { st.ending_postlude = 'case02-title'; });
+        document.querySelector('.case02-title h2')?.focus({ preventScroll: true });
+      }, 500);
+    }
+    function startNoise(time) {
+      if (finishing || !screen.isConnected || time < 5) return false;
+      screen.classList.add('case02-signal-loss');
+      return true;
+    }
+    if (!reduced() && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (typeof film.requestVideoFrameCallback === 'function') {
+        const checkFrame = (_, frame) => {
+          if (!finishing && screen.isConnected && !startNoise(frame.mediaTime)) film.requestVideoFrameCallback(checkFrame);
+        };
+        film.requestVideoFrameCallback(checkFrame);
+      } else {
+        film.addEventListener('timeupdate', () => startNoise(film.currentTime));
+      }
+    }
+    film.muted = !R.sound.isOn();
+    film.addEventListener('ended', finish, { once: true });
+    film.addEventListener('error', finish, { once: true });
+    film.addEventListener('playing', () => { play.hidden = true; });
+    film.src = R.ASSETS.endingCase02Film;
+    requestAnimationFrame(async () => {
+      if (!screen.isConnected) return;
+      try {
+        await film.play();
+      } catch (error) {
+        if (error.name !== 'NotAllowedError') { finish(); return; }
+        film.muted = true;
+        try { await film.play(); }
+        catch { if (!finishing && screen.isConnected) play.hidden = false; }
+      }
+    });
+    return screen;
+  }
+
+  function case02Title() {
+    return h('section', { class: 'case02-screen case02-title' },
+      h('h2', { tabindex: '-1' }, 'CASE 02 · 두 번째 실험자의 기억'),
+      postlude(null, null, true, '엔딩 수집 보기'));
+  }
+
+  function participantReview() {
+    const rows = [
+      ['HUMAN-01', '종료'],
+      ['HUMAN-02', '종료'],
+      ['HUMAN-03', '중단 → 기록 삭제'],
+      ['HUMAN-04', '통합 실험 보고서']
+    ];
+    return h('section', { class: 'ending-screen ending-postlude end-correction end-participant-review' },
+      h('div', { class: 'end-correction-inner' },
+        h('article', { class: 'end-document' },
+          h('h2', { tabindex: '-1' }, '실험 참가자 기록'),
+          h('p', { class: 'end-document-meta' }, '05-D 이전 실험 참가자 자료 · 06-A 통합 실험 보고서 발췌'),
+          h('dl', { class: 'end-participant-list' }, rows.map(([id, status]) =>
+            h('div', null, h('dt', { class: 'mono' }, id), h('dd', null, status))))),
+        postlude('correction', '다음 페이지')));
+  }
+
+  function correctionView(s) {
+    const animate = s.ending_postlude !== 'correction-thought' &&
+      !reduced() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const record = F.postlude;
+    const emphasis = ['본인이 경험한 일', '알아본다고'];
+    const thought = h('button', {
+      type: 'button', class: 'end-rami correction-thought', hidden: animate,
+      title: '클릭하여 다음 장면 보기',
+      onClick: () => commit((st) => { st.ending_postlude = 'crossroads'; })
+    }, h('span', null, record.correctionThought),
+      h('span', { class: 'correction-click-hint' }, R.ui.dialogueAdvanceIcon()));
+    if (animate) {
+      setTimeout(() => {
+        if (!thought.isConnected) return;
+        thought.hidden = false;
+        thought.focus({ preventScroll: true });
+      }, 2100);
+    }
+    return h('section', { class: 'ending-screen ending-postlude end-correction' + (animate ? ' correction-animated' : '') },
+      h('div', { class: 'end-correction-inner' },
+        h('article', { class: 'end-document' },
+          h('h2', { tabindex: '-1' }, record.title),
+          h('p', { class: 'end-document-meta' }, '실험 종료 보고서 첨부'),
+          h('dl', { class: 'end-record' }, record.fields.slice(0, 2).map(([label, text], i) => {
+            const [before, after] = text.split(emphasis[i]);
+            return h('div', null, h('dt', null, label),
+              h('dd', null, before, h('mark', null, emphasis[i]), after));
+          })),
+          h('div', { class: 'end-document-access' },
+            h('p', { class: 'end-document-meta' }, record.fields[2][1]),
+            h('p', { class: 'end-document-meta' }, '기억 재생 기록 · 열람 권한 없음'))),
+        thought));
+  }
+
+  function crossroadsView(s) {
+    const second = s.ending_postlude === 'crossroads-final';
+    const image = h('img', { src: R.ASSETS.endingCrossroads, width: '1672', height: '941',
+      alt: '신입사원이 은청색 갈림길 위에 선 세 선행 실험자의 뒷모습을 바라본다.' });
+    const dialogue = h('div', { class: 'crossroads-dialogue', hidden: second ? null : true },
+      h('p', { tabindex: '-1' }, F.postlude.crossroadsThoughts[second ? 1 : 0]),
+      postlude(second ? null : 'crossroads-final', null, second, second ? '엔딩 수집 보기' : '다음 대사'));
+    function showDialogue() {
+      if (!dialogue.isConnected) return;
+      dialogue.hidden = false;
+      dialogue.firstElementChild.focus({ preventScroll: true });
+    }
+    if (second) {
+      requestAnimationFrame(showDialogue);
+    } else {
+      image.decode().catch(() => {}).then(() => {
+        setTimeout(showDialogue, reduced() || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700);
+      });
+    }
+    return h('section', { class: 'ending-screen ending-postlude end-crossroads' }, image, dialogue);
+  }
+
   let endPhase = 'seq';
   let endFor = null;
   let logoutSfx = false;    // 29-1 로그아웃 효과음은 엔딩 1 한 번에 한 번만 (D88)
   P.ending = function (s) {
+    if (s.ending_id === 3) {
+      if (s.ending_postlude === 'participant-review') return participantReview();
+      if (['correction', 'correction-thought'].includes(s.ending_postlude)) return correctionView(s);
+      if (['crossroads', 'crossroads-final'].includes(s.ending_postlude)) return crossroadsView(s);
+    } else if (s.ending_id === 1 || s.ending_id === 2) {
+      if (s.ending_postlude === 'case02-film') return case02Film();
+      if (s.ending_postlude === 'case02-title') return case02Title();
+    }
     if (endFor !== s.ending_id) { endFor = s.ending_id; endPhase = 'seq'; logoutSfx = false; R.sound.play({ 1: 29, 2: 30, 3: 31 }[s.ending_id]); }   // 엔딩 연출 시작음 (D83)
     const E = R.ENDING_TEXT[s.ending_id];
     if (endPhase === 'seq') {
@@ -196,6 +348,8 @@ window.R01 = window.R01 || {};
     return h('section', { class: 'ending-screen end-joint' },
       h('div', { class: 'joint-after' }, E.after.map((t) => h('p', null, t))),
       h('div', { class: 'joint-block' }, F.joint.map((t, i) => h('p', { class: i === 0 || i === 3 ? 'mono' : '' }, t))),
-      h('div', { class: 'row center' }, button(F.toCollection, () => { endPhase = 'seq'; commit((st) => { st.page = 'collection'; }); }, { primary: true })));
+      s.ending_id === 3
+        ? postlude('participant-review', '추가 자료 확인하기')
+        : postlude('case02-film', '계속'));
   };
 })(window.R01);

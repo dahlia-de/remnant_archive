@@ -58,11 +58,12 @@ window.R01 = window.R01 || {};
   /* 대화창: 줄 목록을 클릭(또는 Enter)으로 넘김. lines: [[말하는 사람, 대사], ...]
      opts.portrait: 초상 이미지 경로 (래미 등), opts.onLine(i): 줄이 보일 때마다 (기록용)
      opts.onAdvance(): 플레이어가 눌러 다음 줄로 넘기거나 마지막 줄을 닫을 때마다 (첫 줄이 뜰 때는 아님, 래미 넘기기 효과음 D86) */
+  U.dialogueAdvanceIcon = () => h('span', { class: 'dialogue-advance-icon', 'aria-hidden': 'true' });
   U.dialogue = function (lines, onDone, opts = {}) {
     let i = 0;
     const who = h('div', { class: 'dlg-who' });
     const say = h('div', { class: 'dlg-text' });
-    const hint = h('div', { class: 'dlg-next mono' }, '▶ 클릭');
+    const hint = h('div', { class: 'dlg-next mono' }, U.dialogueAdvanceIcon());
     const face = opts.portrait ? h('div', { class: 'dlg-face', style: 'background-image:url(' + opts.portrait + ')' }) : null;
     const box = h('div', { class: 'dlg' + (face ? ' has-face' : ''), tabindex: '0', role: 'button' },
       face, h('div', { class: 'dlg-body' }, who, say, hint));
