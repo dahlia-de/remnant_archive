@@ -30,7 +30,6 @@ window.R01 = window.R01 || {};
     find: {
       mailIcon:   q('.in-icon.mail'),
       ramiIcon:   q('.in-icon.rami'),
-      trashIcon:  q('.in-icon.trash'),
       predRoom:   q('.msgr-room.pinned'),
       memoBtn:    q('.memo-top'),
       archiveBtn: q('.archive-btn'),
@@ -38,24 +37,28 @@ window.R01 = window.R01 || {};
       add03A:     q('.arch-add[data-clue="03A"]'),
       add03B:     q('.arch-add[data-clue="03B"]'),
       combineBtn: q('.combo .combo-run'),
-      comboTab:   q('.side-tabs .tab-combo')
+      comboTab:   q('.side-tabs .tab-combo'),
+      ramiHintBtn: q('.rami-hint-btn')
     },
 
     /* 1절 인트라넷 첫 진입: 회사 소개 → 메신저 열기 → 전임자 메시지 치움 → 래미 AI 안내 */
     intranet: [
       { say: 'welcome',          target: null,         mode: 'confirm', face: 'basic' },
       { say: 'openMessenger',    target: 'mailIcon',   mode: 'click',   face: 'point' },
-      /* 대사를 넘기면 메시지가 휴지통으로 간다. peek 동안 강조를 걷어 그 순간을 보여 준다 */
+      /* 대사를 넘기면 래미가 대화방을 끌어다 휴지통에 넣는다 (D112).
+         peek 동안 강조를 걷어 그 장면을 보여 준다 — 연출 길이(js/intranet.js DRAG)보다 길게 잡는다 */
       { say: 'trashPredecessor', target: 'predRoom',   mode: 'confirm', face: 'point',
-        act: 'trash', peek: 1700 },
+        act: 'trash', peek: 2600 },
       /* 메신저 창을 닫아야 위쪽 아이콘이 가려지지 않는다 */
       { say: 'callMe',           target: 'ramiIcon',   mode: 'confirm', face: 'point', pre: 'closePanel' }
     ],
 
     /* 2절 수색1 진입: 추리 메모장 → My Archive → 수색 목표 */
     search1: [
-      { say: 'memo',    target: 'memoBtn',    mode: 'confirm', face: 'point' },
-      { say: 'archive', target: 'archiveBtn', mode: 'confirm', face: 'point' },
+      /* 메모장은 눌러야 넘어간다 (대사 넘기기로는 진행되지 않는다). 누르면 peek 동안 열린 메모장을 보여 준다 (D111) */
+      { say: 'memo',    target: 'memoBtn',    mode: 'click',   face: 'point', peek: 1600 },
+      /* 다음 단계로 가기 전에 메모장을 닫는다 — 열려 있으면 My Archive 버튼이 가려진다 */
+      { say: 'archive', target: 'archiveBtn', mode: 'confirm', face: 'point', pre: 'closeMemo' },
       { say: 'goal',    target: 'searchGoal', mode: 'confirm', face: 'point' }
     ],
 
@@ -66,7 +69,10 @@ window.R01 = window.R01 || {};
       { say: 'comboPick', target: 'add03B',     mode: 'click',   face: 'point' },
       { say: 'comboPick2', target: 'add03A',    mode: 'click',   face: 'point' },
       { say: 'comboRun',  target: 'combineBtn', mode: 'click',   face: 'point' },
-      { say: 'comboDone', target: 'comboTab',   mode: 'click',   face: 'joy',   last: true }
+      { say: 'comboDone', target: 'comboTab',   mode: 'click',   face: 'joy' },
+      /* 마지막: My Archive 안의 [래미 AI] 를 가리킨다 (D115). 여기서는 강조만 하고 누를 수 없다
+         (mode 'confirm' 이면 tut-block 이 대상을 덮는다) — 대사를 넘기면 안내가 끝난다 */
+      { say: 'ramiHint',  target: 'ramiHintBtn', mode: 'confirm', face: 'point', last: true }
     ]
   };
 })(window.R01);

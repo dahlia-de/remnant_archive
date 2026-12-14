@@ -402,7 +402,8 @@ ok(!/실험용|TEMP/.test(all.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(
   const SFX = R.SFX, FILES = R.SFX_FILES, MIX = R.SFX_MIX;
   const keys = Object.keys(SFX);                                   // 번호 + 보조 번호('29-1', D88)
   const ids = keys.filter((k) => /^\d+$/.test(k)).map(Number).sort((x, y) => x - y);
-  ok(JSON.stringify(keys.filter((k) => !/^\d+$/.test(k))) === JSON.stringify(['29-1', 'bgm1']), 'D88·D91 번호가 아닌 항목은 29-1, bgm1');
+  ok(JSON.stringify(keys.filter((k) => !/^\d+$/.test(k))) === JSON.stringify(['29-1', 'bgm1', 'web1', 'web2', 'end3bgm', 'end3page', 'end1glitch']),
+    'D88·D91·D110 번호가 아닌 항목은 29-1, bgm1, 추가 음원 다섯');
   const want = []; for (let n = 0; n <= 33; n++) if (![13, 15, 21].includes(n)) want.push(n);
   ok(JSON.stringify(ids) === JSON.stringify(want), 'D83·D86·D95 효과음 31개 (0~33번 중 13·15·21번 없음)');
   const sfxDir = path.join(dir, 'assets', 'sfx');
@@ -627,14 +628,37 @@ ok(L.clue('06DE').name === '계정 이력 및 시스템 감사 로그', 'D85 06-
   ok(lg.includes("L.SEARCH1_CLUES = ['03A', '03B', '03C']"), '수색1 확인 대상이 직접 확보 기록 3개');
 
   /* 사용자 확정 ①③: 휴지통을 만들고, 거기서 읽어도 진행이 막히지 않는다 */
-  ok(/\['all', '전체'\], \['trash', R\.TRASH\.label\], \['group', '그룹'\]/.test(inj), '메신저함 탭이 [전체]·[휴지통]·[그룹]');
+  const bcss = rd('css/base.css');
+  ok(/\['all', '전체'\], \['group', '그룹'\]/.test(inj), '메신저함 탭이 [전체]·[그룹] 둘뿐');
   ok(!inj.includes("'personal', '개인'"), '[개인] 탭은 없앴다');
-  ok(/ui\.roomTab === 'trash' \? inTrash/.test(inj), '[휴지통] 탭에는 치운 쪽지만 나온다');
-  ok(/ui\.roomTab = 'trash'[\s\S]{0,200}L\.readPredecessor/.test(inj), '휴지통에서 읽어도 전임자 메시지를 읽은 것으로 침');
-  ok(inj.includes("row.classList.add('leaving')") && rd('css/base.css').includes('@keyframes msgrLeave'),
-    '치울 때 쪽지가 빨려 들어가는 움직임');
+  ok(!/\['trash', R\.TRASH\.label\]/.test(inj), 'D112 [휴지통] 탭은 없앴다');
+  ok(/ui\.roomTab === 'trash' \? inTrash/.test(inj), '휴지통에는 치운 쪽지만 나온다');
+  ok(/r\.id === p\.id\) commit\(\(st\) => L\.readPredecessor/.test(inj), '휴지통에서 쪽지를 열어도 전임자 메시지를 읽은 것으로 침');
+  ok(inj.includes("row.classList.add('leaving')") && bcss.includes('@keyframes msgrLeave'),
+    '치운 뒤 자리가 접히고 아래 항목이 올라옴');
   ok(inj.includes('predecessorLines()'), '전임자 메시지 본문을 휴지통과 메신저함이 같이 씀');
-  ok(inj.includes('SVG.trash'), '휴지통 아이콘이 있음');
+  ok(!/in-icon trash/.test(inj) && !/\.in-icon\.trash/.test(tutData),
+    'D111 상단 휴지통 아이콘은 없앴다 (휴지통은 메신저함 안에서만)');
+
+  /* D112 휴지통 버튼 — 목록 오른쪽 아래에 떠 있고, 알림 점·돌아가기·입력칸 숨김이 붙어 있다 */
+  ok(inj.includes('SVG.trash') && inj.includes("class: 'msgr-trash-fab'"), '휴지통 버튼이 목록 안에 있음');
+  ok(/\.msgr-trash-fab\{[^}]*position:absolute/.test(bcss) && /\.msgr-rooms-wrap\{[^}]*position:relative/.test(bcss),
+    '휴지통 버튼이 목록 영역 안에 떠 있음 (스크롤해도 제자리)');
+  ok(/\.msgr-trash-fab \.dot\{[^}]*top:2px;right:2px/.test(bcss), '알림 점이 휴지통 버튼 오른쪽 위');
+  ok(inj.includes('st.trash_opened = true') && lg.includes('trash_opened:'), '휴지통을 한 번 누르면 알림 점이 사라짐(저장 칸)');
+  ok(inj.includes('leaveTrash') && R.TRASH.back, '휴지통에서 [돌아가기]로 [전체] 목록으로 돌아감');
+  ok(/ui\.roomTab === 'trash' \? null\s*\n?\s*: h\('div', \{ class: 'msgr-input'/.test(inj),
+    '휴지통에서 연 대화방에는 입력칸 영역이 아예 없음');
+
+  /* D112 래미가 끌어다 버리는 연출 — 커서·사본·휴지통 강조·흔들림, 연출 동안 조작 막힘, 한 번만 */
+  ok(inj.includes('dragToTrash') && /act: 'trash'/.test(tutData), '안내 3단계에서 끌어다 버리는 연출이 돈다');
+  ['msgr-drag-cursor', 'msgr-ghost', "classList.add('lift')", "classList.add('near')", "classList.add('shake')"]
+    .forEach((k) => ok(inj.includes(k), '연출에 ' + k));
+  ok(inj.includes("box.classList.add('locked')") && /\.msgr\.locked\{pointer-events:none\}/.test(bcss),
+    '연출 동안 메신저를 조작할 수 없음');
+  ok(inj.includes('st.predecessor_msg_trashed = true'), '연출이 끝나면 저장해 다시 나오지 않음');
+  const peek = (tutData.match(/act: 'trash', peek: (\d+)/) || [])[1];
+  ok(peek && Number(peek) >= 2240, '안내가 연출이 끝날 때까지 기다림 (peek ' + peek + 'ms)');
 
   /* 금지 문자열 */
   [tutData, tutJs, tutCss].forEach((txt, i) => {
@@ -770,6 +794,194 @@ for (const solvedC13 of [false, true]) {
   S.saveCase(back);
   ok(S.endingsSeen()[2] === 'COMPLETE' && S.endingsSeen()[3] === 'COMPLETE' && L.choiceReplayPage(S.loadCase()) === '07',
     '엔딩 2 재조사: 두 엔딩 보존 및 엔딩 3은 최종 선택으로 복귀');
+}
+
+/* ── 래미 AI 힌트 (D113): 적용 범위·대사표·질문 구성·힌트 횟수 ── */
+{
+  const rd = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const hintData = rd('data/ramihints.js');
+  const hintJs = rd('js/ramihint.js');
+  const hintCss = rd('css/ramihint.css');
+  const pg = rd('js/pages.js');
+  const html = rd('index.html');
+  const inj = rd('js/intranet.js');
+
+  /* 게임이 새 파일을 불러온다 */
+  ok(/<script src="data\/ramihints\.js(\?v=\d+)?">/.test(html), '게임이 data/ramihints.js 를 불러옴');
+  ok(/<script src="js\/ramihint\.js(\?v=\d+)?">/.test(html), '게임이 js/ramihint.js 를 불러옴');
+  ok(/href="css\/ramihint\.css(\?v=\d+)?"/.test(html), '게임이 css/ramihint.css 를 불러옴');
+
+  /* 대사표를 데이터로 읽어 본다 */
+  const hctx = { window: {} }; hctx.window = hctx; vm.createContext(hctx);
+  vm.runInContext(hintData, hctx, { filename: 'data/ramihints.js' });
+  const HIN = hctx.R01.RAMI_HINTS;
+
+  /* 적용 범위 (D115): My Archive 를 열 수 있는 화면이면 보인다. 02 사내 인트라넷에는 넣지 않는다 */
+  ok(/const hintRow = R\.hint && RH/.test(pg), '[래미 AI] 버튼이 My Archive 안에 늘 있음 (D115)');
+  ok(!/s\.restricted_entered && R\.hint/.test(pg), 'D113 의 제한구역 제한은 없앴다 (D115)');
+  ok(/const full = s\.page === '01' \|\| s\.page === '02'/.test(rd('js/main.js')),
+    '02 사내 인트라넷은 상단 바가 없어 My Archive·[래미 AI] 가 나오지 않음');
+  ok(!/RAMI_HINTS|R\.hint/.test(inj), '사내 인트라넷(js/intranet.js)에는 힌트를 넣지 않음');
+  ok(/rami-hint-btn/.test(pg) && /rami-hint-btn/.test(hintCss), 'My Archive 안에 [래미 AI] 버튼이 있음');
+  ok(HIN.ui.open === '래미 AI', '버튼 이름이 [래미 AI]');
+
+  /* 데모 설정: 한도 하나로 관리, 데모는 무제한, 옆에 표시 */
+  ok(typeof HIN.limit === 'number' && HIN.limit === 0, '힌트 한도가 설정값 하나이고 데모는 무제한(0)');
+  ok(/limit;\s*return n > 0/.test(hintJs), '정식에서는 숫자만 바꾸면 제한이 걸린다');
+  ok(HIN.demoBadge === 'DEMO · 힌트 무제한' && /demoBadge/.test(pg), '[래미 AI] 옆에 DEMO · 힌트 무제한 표시');
+  ok(/hint_used:/.test(rd('js/logic.js')) && /st\.hint_used\[key\] = /.test(hintJs), '힌트 사용 횟수를 단서별로 기록');
+  ok(!/hint_used/.test(pg), '힌트 사용 횟수를 화면에 보여주지 않음');
+
+  /* 진행 질문 5개 + 다회차 전용 1개 */
+  ['combine', 'missed', 'next', 'ending', 'clue'].forEach((k) => ok(HIN.ask[k], '진행 질문 ' + k));
+  ok(/rows\.push\(\['ending'/.test(hintJs) && /seenEndings\(\)\.length/.test(hintJs),
+    '[다른 결말을 보려면요?]는 엔딩을 본 기록이 있을 때만 (1회차에서는 숨김)');
+  ok(/endingsSeen/.test(hintJs), '회차 구분을 endings_seen 으로 판단');
+
+  /* 카드 질문 두 개와 왼쪽/오른쪽 배치 */
+  ok(HIN.cardAsk.compare === '어떤 단서와 비교할까요?' && HIN.cardAsk.look === '이 기록에서 뭘 눈여겨봐야 하나요?',
+    '카드 질문 두 개가 로직 개편 문서 이름과 같음');
+  ok(/r\.left - cw - 12/.test(hintJs) && /cardAsks\.classList\.toggle\('right'/.test(hintJs),
+    '카드 왼쪽에 두고, 잘리면 오른쪽으로');
+
+  /* 힌트 모드의 카드 클릭이 열람·조합을 바꾸지 않는다 */
+  ok(/R\.hint\.pickCard\(tag, card\); draw\(\); } else onClick\(\)/.test(pg),
+    '힌트 모드에서 카드를 눌러도 자료 창을 열지 않음');
+  ok(/draggable: key && canCombine && !hinting/.test(pg), '힌트 모드에서는 카드를 조합 칸으로 끌 수 없음');
+  ok(/hintCard = null/.test(pg), '다른 카드를 고르면 이전 선택을 지움');
+
+  /* 닫기: [알겠어]·X·Esc 모두 같은 자리로 */
+  ok(HIN.ui.ok === '알겠어' && HIN.ui.more === '좀 더 알려줘.', '[알겠어]·[좀 더 알려줘.] 이름');
+  ok(/H\.close\(\)/.test(hintJs) && /e\.key === 'Escape'/.test(hintJs) && /class: 'rh-x'/.test(hintJs),
+    '[알겠어]·X·Esc 로 닫힘');
+  ok(/if \(R\.hint && R\.hint\.active\(\)\) R\.hint\.close\(\)/.test(pg), 'My Archive 를 닫으면 힌트도 닫힘');
+
+  /* [좀 더 알려줘.] 는 다음 단계가 있을 때만 */
+  ok(/if \(more\) \{/.test(hintJs), '[좀 더 알려줘.]는 다음 단계가 있을 때만 표시');
+  ok(!HIN.comboCard.more, '조합 결과 카드에는 [좀 더 알려줘.] 없음');
+  ok(!HIN.missed.none.more && !HIN.combine.choice.more, '대사표에서 — 인 행은 후속 힌트 없음');
+
+  /* 대사표를 그대로 옮겼는지 — 조합 9개와 기록 17개 */
+  ['C01', 'C04', 'C05', 'C06', 'C07', 'C08', 'C10', 'C11', 'C13'].forEach((id) =>
+    ok(HIN.compare[id] && HIN.compare[id].first && HIN.compare[id].more, '조합 대사 ' + id));
+  ['03A:roster', '03A:worklog', '03B', '03C:burgundy', '03C:black', '04A', '05A', '05B_VHS', '05B_PERSONNEL',
+    '05C', '05D', '05E', '06A', '06B', '06DE', '06S', '06G'].forEach((k) =>
+    ok(HIN.look[k] && HIN.look[k].first, '기록 관찰 대사 ' + k));
+  /* 조합 대사의 자료 쌍이 실제 연결표와 맞는지 */
+  Object.keys(HIN.compare).forEach((id) => ok(R.CONNECTIONS[id], '조합 대사 ' + id + ' 가 실제 연결표에 있음'));
+
+  /* 금지 문자열·공개 범위 */
+  [hintData, hintJs, hintCss].forEach((txt, i) => {
+    ok(!/Edward Miller|에드워드 밀러/.test(txt), '힌트 파일 ' + i + ' 에 전임자 실명 없음');
+    ok(!/SELF ARCHIVE SYSTEM/.test(txt), '힌트 파일 ' + i + ' 에 금지 문자열 없음');
+  });
+  ok(!/래미.*전임자(이|입니|예요|였)/.test(hintData), '래미를 전임자로 확정하는 대사 없음');
+  ok(!/HUMAN-04 ?= ?나|내가 HUMAN-04/.test(hintData), '힌트가 최종 정답을 먼저 알려주지 않음');
+
+  /* 새 판에 저장 칸이 있다 */
+  const hs = L.newState();
+  ok(hs.hint_used && typeof hs.hint_used === 'object', '새 판에 hint_used 칸');
+}
+
+/* ── 엔딩 1·2 → 엔딩 수집 전환 버튼 (D114) ── */
+{
+  const rd = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const fin = rd('js/finale.js');
+  const css = rd('css/base.css');
+
+  ok(R.FINALE.toCollection === '엔딩 수집 보기', '전환 버튼 문구가 data/finale.js 에 있음');
+  ok(/postlude\(null, F\.toCollection, true\)/.test(fin), '엔딩 1·2 전환이 글자가 보이는 버튼');
+  ok(!/postlude\(null, null, true, '엔딩 수집 보기'\)/.test(fin), '아이콘만 있던 옛 넘기기 버튼은 없앴다');
+  ok(/next\.classList\.add\('case02-next'\)/.test(fin), '전환 버튼에 case02-next 표시');
+  /* 엔딩 1·2 는 같은 화면(case02Title)을 함께 쓰므로 모양·동작이 저절로 같다 */
+  ok((fin.match(/function case02Title\(/g) || []).length === 1, '엔딩 1·2가 같은 전환 화면을 함께 씀');
+  ok(/\['case02-film', 'case02-title'\]/.test(rd('js/main.js')) || /case02-title/.test(fin), '엔딩 1·2 경로에 CASE 02 화면이 있음');
+
+  /* 크기·굵기·테두리·배경·대비 */
+  ok(/\.case02-next \.btn\{[^}]*font-weight:700/.test(css), '전환 버튼 글자가 굵다');
+  ok(/\.case02-next \.btn\{[^}]*font-size:clamp\(15px/.test(css), '전환 버튼 글자가 커졌다');
+  ok(/\.case02-next \.btn\{[^}]*border:2px solid rgba\(86,240,205/.test(css), '청록 테두리로 버튼처럼 보인다');
+  ok(/\.case02-next \.btn\{[^}]*background:rgba\(10,32,30/.test(css), '어두운 배경 위에서 대비가 생긴다');
+
+  /* 연출 뒤 페이드인 + 은은한 빛나기, 연출 줄이기에서는 빠진다 */
+  ok(/@keyframes case02NextIn\{from\{opacity:0;transform:translateY\(14px\)/.test(css), '떠오르듯 나타난다');
+  ok(/animation:case02NextIn [^;]*1\.1s both/.test(css), '제목 연출이 끝난 뒤에 나타난다 (늦게 시작)');
+  ok(/@keyframes case02NextGlow/.test(css), '천천히 빛나는 효과가 있다');
+  ok(/body:not\(\.reduced\) \.case02-next\{animation/.test(css) && /body:not\(\.reduced\) \.case02-next \.btn\{animation/.test(css),
+    '연출 줄이기(body.reduced)에서는 움직임이 빠진다');
+  ok(/@media\(prefers-reduced-motion:no-preference\)\{\s*\n?\s*body:not\(\.reduced\) \.case02-next/.test(css),
+    '기기의 연출 줄이기 설정도 따른다');
+}
+
+/* ── 첫 조합 안내의 [래미 AI] 단계 (D115) ── */
+{
+  const rd = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const tutData = rd('data/tutorial.js');
+  const pg = rd('js/pages.js');
+  const LINE = '조사가 막히면 My Archive에서 [래미 AI]를 눌러 주세요. 놓친 기록이나 다음에 할 일을 물어볼 수 있어요. ' +
+    '기록 하나를 고르면 어디를 봐야 할지, 어떤 단서와 비교하면 좋을지도 알려드릴게요.';
+
+  ok(R.RAMI.tutorial.ramiHint === LINE, '[래미 AI] 안내 대사가 요청 원문 그대로');
+  ok(/ramiHintBtn: q\('\.rami-hint-btn'\)/.test(tutData), '강조 대상이 My Archive 의 [래미 AI] 버튼');
+  /* 기존 순서는 그대로 두고 마지막에 한 단계만 붙였다 */
+  const combo = (tutData.match(/combo: \[([\s\S]*?)\n    \]/) || [, ''])[1];
+  const says = [...combo.matchAll(/say: '(\w+)'/g)].map((m) => m[1]);
+  ok(JSON.stringify(says) === JSON.stringify(['comboOpen', 'comboPick', 'comboPick2', 'comboRun', 'comboDone', 'ramiHint']),
+    '첫 조합 안내 순서가 기존 5단계 + [래미 AI] 1단계');
+  ok(/say: 'ramiHint',  target: 'ramiHintBtn', mode: 'confirm'/.test(tutData),
+    '[래미 AI] 단계는 대사를 넘겨 끝낸다 (눌러서 진행하지 않음)');
+  ok(/say: 'ramiHint'[^}]*face: 'point'/.test(tutData), '기존 안내와 같은 가리키는 래미 그림을 쓴다');
+  ok(/say: 'ramiHint'[^}]*last: true/.test(tutData) && !/say: 'comboDone'[^}]*last: true/.test(tutData),
+    '마지막 단계가 [래미 AI] 안내로 옮겨졌다');
+  /* 안내 중에는 눌러도 힌트창이 열리지 않는다 */
+  ok(/if \(R\.tut && R\.tut\.running\(\)\) return;/.test(pg), '안내 중 [래미 AI] 를 눌러도 힌트창이 열리지 않음');
+  ok(/steps\.slice\(-2\)/.test(pg), '이미 조합해 둔 회차는 새 단서 안내 + [래미 AI] 안내만');
+  /* 한 번만 나온다 — 기존 저장 칸을 그대로 쓴다 */
+  ok(/st\.tut_combo_done = true/.test(pg) && /s\.tut_combo_done \|\|/.test(pg),
+    '끝나면 tut_combo_done 으로 저장되어 새로고침해도 다시 나오지 않음');
+}
+
+/* ── 엔딩 본문 강조 + [엔딩 수집 보기] 가운데 정렬 (D116) ── */
+{
+  const rd = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const fin = rd('js/finale.js');
+  const css = rd('css/base.css');
+  const E1 = R.ENDING_TEXT[1], E2 = R.ENDING_TEXT[2];
+
+  ok(JSON.stringify(E1.mark) === JSON.stringify(['당신은', '결과물', '인간을 보존하기 위해']), '엔딩 1 강조 단어 세 개');
+  ok(JSON.stringify(E2.mark) === JSON.stringify(['기억 데이터', '보존', '새로운 자아 데이터 모델']), '엔딩 2 강조 단어 세 개');
+  ok(!R.ENDING_TEXT[3].mark, '엔딩 3 본문은 강조하지 않는다');
+
+  /* 본문 원문은 한 글자도 바뀌지 않았다 */
+  ok(E1.body[3] === '당신은 회사가 오랫동안 기다려 온 결과물이 되었습니다.', '엔딩 1 본문 원문 그대로');
+  ok(E1.body[4] === '이제 인간을 보존하기 위해 인간이 필요하지 않습니다.', '엔딩 1 마지막 문장 원문 그대로');
+  ok(E2.body[0] === '기억 데이터의 이전이 완료되었습니다.', '엔딩 2 본문 원문 그대로');
+  ok(E2.body[1] === '개인의 경험과 감정, 가치관 및 판단 기록이 안전하게 보존되었습니다.', '엔딩 2 두 번째 문장 원문 그대로');
+  ok(E2.body[2] === '새로운 자아 데이터 모델이 생성되었습니다.', '엔딩 2 세 번째 문장 원문 그대로');
+
+  /* 강조할 말이 본문에 꼭 한 번씩만 나온다 — 어디를 강조할지 헷갈리지 않는다 */
+  [[E1, '엔딩 1'], [E2, '엔딩 2']].forEach(([E, name]) => {
+    const all = E.body.join('\n');
+    E.mark.forEach((w) => {
+      const n = all.split(w).length - 1;
+      ok(n === 1, name + ' 본문에 「' + w + '」 가 한 번만 나옴 (' + n + '회)');
+    });
+  });
+
+  /* 강조는 본문에만 — 제목·부제·래미 상자·완성도는 그대로 */
+  ok(/class: 'end-body' \}, E\.body\.map\(\(t\) => h\('p', null, markBody\(t, E\.mark\)\)\)\)/.test(fin), '강조는 본문(end-body)에만 적용');
+  ok(/h\('h2', \{ class: 'end-head' \}, E\.head\), h\('p', \{ class: 'mono muted' \}, E\.sub\)/.test(fin), '제목·부제는 그대로');
+  ok(/'RAMI SYSTEM MESSAGE'\), E\.rami\.map\(\(t\) => h\('p', null, '“' \+ t \+ '”'\)\)/.test(fin), 'RAMI SYSTEM MESSAGE 상자는 그대로');
+  ok(!/markBody\(.*GRADE/.test(fin) && /class: 'end-grade' \}/.test(fin), '조사 완성도 칸은 그대로');
+
+  /* 색만 바꾸고 크기·굵기는 본문과 같다. 두 엔딩이 한 가지 스타일을 쓴다 */
+  ok(/\.end-mark\{color:#e3c05c\}/.test(css), '강조는 색만 바꾸는 한 가지 스타일');
+  ok(!/\.end-mark\{[^}]*font-size/.test(css) && !/\.end-mark\{[^}]*font-weight/.test(css), '강조 글자의 크기·굵기는 본문과 같다');
+  ok((css.match(/\.end-mark\{/g) || []).length === 1, '엔딩 1·2 가 같은 강조 색을 쓴다');
+
+  /* [엔딩 수집 보기] 가운데 정렬 — 문구·동작은 그대로 */
+  ok(/\.case02-title>\.row\.case02-next\{left:0;right:0;justify-content:center\}/.test(css), '[엔딩 수집 보기] 가 가운데');
+  ok(/postlude\(null, F\.toCollection, true\)/.test(fin), '문구와 누르는 동작은 그대로 (D114)');
 }
 
 console.log(`pass ${pass} / fail ${fail}`);

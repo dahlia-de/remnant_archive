@@ -24,6 +24,7 @@ window.R01 = window.R01 || {};
       /* 래미 튜토리얼 (D100). 끝낸 안내만 저장한다 — 진행 중 새로고침하면 그 안내는 처음부터 다시 */
       tut_intranet_done: false, tut_search1_done: false, tut_combo_done: false,
       predecessor_msg_trashed: false,   // 래미가 전임자 메시지를 휴지통으로 옮겼는지 (옮긴 뒤에는 메신저함에 없다)
+      trash_opened: false,              // 휴지통 버튼을 한 번이라도 눌렀는지 (누르면 빨간 알림 점이 사라진다)
       rami_log: [],      // 래미 대사 기록 (R-18: 기록은 래미 AI 창)
       rami_events: [],   // 이미 나온 조사 중 래미 대사 (dialogue.md 3절, 각각 한 번)
       security_code_correct: false,
@@ -43,6 +44,7 @@ window.R01 = window.R01 || {};
       clue_order: [],    // 획득 순서 (My Archive·C13 후보 정렬, D28)
       memo: '',          // 추리 메모장 (플레이어가 직접 쓰는 메모, 진행 칸에 함께 저장)
       memo_opened: false, // 추리 메모장을 한 번이라도 열었는지 (열기 전까지 버튼에 표시 점, D97)
+      hint_used: {},     // 래미 AI 힌트를 단서별로 몇 번 봤는지 (화면에 보이지 않는 기록, D113). 한도는 data/ramihints.js 의 limit
       // 장소 조사 (D73): 하위 부분 열람 기록('03A:roster' 등), 보조자료 열람 기록, 눌러 본 오브젝트
       parts_seen: [], notes_read: [], spots_checked: [],
       ending_id: null, ending_evaluation: false, investigation_grade: null,

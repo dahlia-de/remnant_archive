@@ -113,7 +113,14 @@ window.R01 = window.R01 || {};
       }
       const replayPage = L.choiceReplayPage(state);
       if (replayPage) query.set('choice', replayPage === '06' ? 'search' : '1');
-      location.href = encodeURI(DEMO_URL) + (query.size ? '?' + query : '');
+      const href = encodeURI(DEMO_URL) + (query.size ? '?' + query : '');
+      /* 엔딩 3 배경음은 데모 종료 안내로 넘어가며 끝낸다 — 짧게 줄인 뒤 이동 (D110) */
+      if (R.sound && R.sound.playing('end3bgm')) {
+        R.sound.stop('end3bgm', 0.3);
+        setTimeout(() => { location.href = href; }, 320);
+        return;
+      }
+      location.href = href;
     }
   });
 

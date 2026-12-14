@@ -11,10 +11,11 @@ R01.ASSETS = {
   ramiMeaningful: 'assets/img/rami-meaningful.png', // 인트라넷 UI/래미/래미_의미심장.png — 지금은 쓰는 곳이 없다 (2차 조사 진입 대사를 뺌)
   ramiRealize: 'assets/img/rami-realize.png',      // 인트라넷 UI/래미/래미_깨달음.png (제한구역)
   ramiJoy: 'assets/img/rami-joy.png',              // 인트라넷 UI/래미/래미_기쁨.png (안내 중 기뻐하는 표정 — 새 단서 안내)
+  ramiSad: 'assets/img/rami-sad.png',              // 인트라넷 UI/래미/래미_슬픔.png (수색1에서 남은 기록을 알려 줄 때, D111)
   ramiChat: 'assets/img/rami-chat.png',            // 인트라넷 UI/래미_대화창/래미_대화창_1.png (AI 창 위로 내민 래미만 잘라 씀)
   ramiBubble: 'assets/img/rami-bubble.png',        // 래미/래미대화.png (수색 말풍선 틀 — '래미' 이름표와 ▶ 가 그림에 있다)
   /* 안내 중 래미 — 가리키는 네 방향. js/tutorial.js 가 대상 자리를 보고 알아서 고른다 (파일 이름 끝이 방향) */
-  /* 래미가 주워 온 쪽지 — 기억 복원 대조표 (D102, 단서/단서.png) */
+  /* 래미가 주워 온 쪽지 — 기억 복원 대조표 (D102, 단서/기억복원대조표 복사.png → 1600px) */
   clueNote: 'assets/img/clue-note.png',
 
   ramiPointUR: 'assets/img/rami-point-ur.png',     // 래미/래미 화살표-01.png (오른쪽 위)

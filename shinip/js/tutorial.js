@@ -27,7 +27,7 @@ window.R01 = window.R01 || {};
 
   /* 안내 중 래미 표정. 'point' 만 대상 자리를 보고 네 방향 그림 중에서 고르고, 나머지는 여기 고정이다.
      새 표정을 쓰려면 여기 한 줄 더하고 data/tutorial.js 단계의 face 에 그 이름을 적는다 */
-  const FACE = { basic: 'ramiBasic', joy: 'ramiJoy' };
+  const FACE = { basic: 'ramiBasic', joy: 'ramiJoy', sad: 'ramiSad' };
   const fixedFace = (st) => (st && st.face === 'point' ? null : (FACE[st && st.face] || 'ramiBasic'));
 
   T.running = () => !!live;

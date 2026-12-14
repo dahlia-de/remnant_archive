@@ -18,7 +18,10 @@ window.R01 = window.R01 || {};
     user: '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 31c3-6 7-8 11-8s8 2 11 8" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
     logo: '<svg viewBox="0 0 40 44" aria-hidden="true"><rect x="2" y="0" width="5" height="5" fill="currentColor"/><rect x="2" y="9" width="5" height="25" fill="currentColor"/><path d="M11 9l24 25H11z" fill="none" stroke="currentColor" stroke-width="4"/><rect x="2" y="38" width="5" height="5" fill="currentColor"/><path d="M11 38h18l4 5H11z" fill="currentColor"/></svg>'
   };
-  SVG.trash = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 11h26M16 11V7h8v4M11 11l2 22h14l2-22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M17 17v11M23 17v11" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  /* 대화방 목록 오른쪽 아래 휴지통 버튼 (D112) */
+  SVG.trash = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.6h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9.6 6.6V5c0-.7.6-1.3 1.3-1.3h2.2c.7 0 1.3.6 1.3 1.3v1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M6.4 6.6l.9 12c.05.8.7 1.4 1.5 1.4h6.4c.8 0 1.45-.6 1.5-1.4l.9-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10.2 10.2v6.6M13.8 10.2v6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  /* 래미가 대화방을 끌 때 보이는 커서 (연출용, 플레이어 조작과 무관) */
+  SVG.drag = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.4l12.6 8.4-5.7.6 3.2 6.7-2.6 1.2-3.2-6.7-4.3 3.8z" fill="#fff" stroke="#05052a" stroke-width="1.4" stroke-linejoin="round"/></svg>';
   // 메신저 보내기 버튼의 종이비행기 (입력칸은 사용할 수 없어 장식으로만 둔다)
   SVG.send = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.2 20.6 3.6c.5-.2 1 .3.8.8L13.8 22c-.2.5-.9.5-1.1 0l-2.6-6.9L3 12.4c-.5-.2-.5-1 0-1.2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10.1 15.1 20.9 3.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
   /* 전임자(RA-H) 메시지 본문 — 메신저함과 휴지통이 같은 본문을 쓴다 (본문은 지워지지 않는다) */
@@ -30,6 +33,8 @@ window.R01 = window.R01 || {};
   }
 
   const icon = (name, cls) => { const el = h('span', { class: 'ico ' + (cls || '') }); el.innerHTML = SVG[name]; return el; };
+  /* 같은 아이콘을 다른 화면에서도 쓴다 (My Archive 의 [래미 AI], D117) */
+  R.inIcon = icon;
 
   /* ---------- 래미 말하기 (대화창 + 기록, R-18) ---------- */
   function ramiSay(lines, onDone) {
@@ -56,24 +61,75 @@ window.R01 = window.R01 || {};
     }
   }
 
+  /* ---------- 래미가 전임자 대화방을 휴지통으로 끌어다 버리는 연출 (D112) ----------
+     커서가 대화방 위로 온다 → 항목이 들려 커서를 따라간다 → 휴지통으로 끌려간다(버튼이 커진다)
+     → 들어가는 순간 작아지며 사라지고 버튼이 흔들린다 → 알림 점이 붙고 목록이 위로 올라온다.
+     연출 동안 메신저는 눌리지 않는다(.msgr.locked). 끝나면 predecessor_msg_trashed 를 저장해 다시 나오지 않는다.
+     걸리는 시간은 아래 END 와 같고, 안내 단계의 peek(data/tutorial.js) 은 이보다 길어야 한다 */
+  const DRAG = { grab: 420, lift: 240, move: 900, drop: 220, settle: 420 };
+  function dragToTrash() {
+    const finish = () => {
+      const box = document.querySelector('.msgr');
+      if (box) box.classList.remove('locked');
+      commit((st) => { st.predecessor_msg_trashed = true; });
+    };
+    const row = document.querySelector('.msgr-room.pinned');
+    const fab = document.querySelector('.msgr-trash-fab');
+    const box = document.querySelector('.msgr');
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!row || !fab || !box || still) { R.sound.play(6); finish(); return; }   // 연출을 못 그리면 바로 치운다
+
+    box.classList.add('locked');                               // 연출 동안 조작을 막는다
+    const r0 = row.getBoundingClientRect(), rf = fab.getBoundingClientRect();
+    const layer = h('div', { class: 'msgr-drag-layer' });
+    const ghost = row.cloneNode(true);
+    ghost.className = 'msgr-ghost';
+    ghost.style.cssText = 'left:' + r0.left + 'px;top:' + r0.top + 'px;width:' + r0.width + 'px;height:' + r0.height + 'px';
+    const cur = h('span', { class: 'msgr-drag-cursor' });
+    cur.innerHTML = SVG.drag;
+    const cx = r0.left + 54, cy = r0.top + r0.height / 2;      // 커서가 항목을 잡는 자리
+    cur.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;transform:translate(26px,-48px);opacity:0';
+    layer.append(ghost, cur);
+    document.body.appendChild(layer);
+
+    const dx = (rf.left + rf.width / 2) - (r0.left + r0.width / 2);
+    const dy = (rf.top + rf.height / 2) - (r0.top + r0.height / 2);
+    const at = (ms, fn) => setTimeout(fn, ms);
+    let t = 0;
+    /* 1) 커서가 대화방 위로 온다 */
+    at(t += 40, () => { cur.style.opacity = '1'; cur.style.transform = 'translate(0,0)'; });
+    /* 2) 항목이 들려 올라간다 (원래 자리는 흐려진다) */
+    at(t += DRAG.grab, () => { row.classList.add('dragging'); ghost.classList.add('lift'); });
+    /* 3) 휴지통 쪽으로 천천히 끌려간다 — 가까워지면 버튼이 커진다 */
+    at(t += DRAG.lift, () => {
+      ghost.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px) scale(.42)';
+      cur.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px)';
+      at(DRAG.move * 0.55, () => fab.classList.add('near'));
+    });
+    /* 4) 휴지통에 들어가며 사라지고, 버튼이 짧게 흔들린다 */
+    at(t += DRAG.move, () => {
+      ghost.classList.add('gone');                             // 작아지며 휴지통 안으로 사라진다
+      ghost.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px) scale(.12)';
+      cur.style.opacity = '0';
+      fab.classList.remove('near');
+      fab.classList.add('shake');
+      R.sound.play(6);
+    });
+    /* 5) 알림 점이 붙고, 목록에서 빠지며 나머지가 위로 올라온다 */
+    at(t += DRAG.drop, () => {
+      if (!fab.querySelector('.dot')) fab.appendChild(h('span', { class: 'dot', 'aria-hidden': 'true' }));
+      if (layer.parentNode) layer.parentNode.removeChild(layer);
+      row.classList.remove('dragging');
+      row.classList.add('leaving');                            // 자리가 접히고 아래 항목이 올라온다
+    });
+    at(t += DRAG.settle, finish);
+  }
   /* 1절 안내 실행. 끝나면 intranet_intro_done 을 켜고 다시는 뜨지 않는다 (5절) */
   function runIntranetTutorial() {
     const steps = R.tut.steps('intranet', {
       /* 대사를 넘기는 순간 전임자 메시지를 휴지통으로 옮기고, 휴지통에 새 항목 표시를 붙인다.
          본문은 그대로 남아 휴지통에서 다시 읽을 수 있다 */
-      trash: () => {
-        const row = document.querySelector('.msgr-room.pinned');
-        const drop = () => {
-          ui.trashLanded = true;                                   // 휴지통 탭이 한 번 반짝인다
-          commit((st) => { st.predecessor_msg_trashed = true; });
-          R.sound.play(6);
-          setTimeout(() => { ui.trashLanded = false; if (R.app.state.page === '02') R.app.render(); }, 1200);
-        };
-        if (!row) { drop(); return; }
-        ui.roomTab = 'all';                                        // 쪽지가 목록에서 사라지는 걸 보여 준다
-        row.classList.add('leaving');                              // 위로 빨려 들어가며 자리가 접힌다
-        setTimeout(drop, 520);
-      },
+      trash: () => { ui.roomTab = 'all'; dragToTrash(); },      // 끌어다 버리는 연출 (D112)
       closePanel: () => { ui.panel = null; R.app.render(); }
     });
     R.tut.run(steps, {
@@ -84,7 +140,8 @@ window.R01 = window.R01 || {};
     });
   }
 
-  function openPanel(name) { ui.panel = name; ui.ramiScroll = 0; R.app.render(); }
+  /* 창을 열 때마다 메신저는 [전체] 목록에서 시작한다 (휴지통을 보다 닫아도 다음에 전체부터) */
+  function openPanel(name) { ui.panel = name; ui.ramiScroll = 0; if (name === 'messenger') ui.roomTab = 'all'; R.app.render(); }
   function closePanel() { ui.panel = null; R.app.render(); }
 
   /* ---------- 상단 메뉴 ---------- */
@@ -100,11 +157,7 @@ window.R01 = window.R01 || {};
       h('div', { class: 'in-icons' },
         iconBtn('rami', '래미 AI', 'rami', s.intranet_intro_done && s.predecessor_msg_read && !s.clue_note_open),
         iconBtn('mail', '사내 메신저', 'messenger', unread),
-        /* 휴지통 아이콘은 메신저함을 [휴지통] 탭으로 연다 (화면은 한 곳뿐) */
-        h('button', { type: 'button', class: 'in-icon trash' + (ui.panel === 'messenger' && ui.roomTab === 'trash' ? ' on' : ''),
-          'aria-label': R.TRASH.label, title: R.TRASH.label,
-          onClick: () => { ui.roomTab = 'trash'; ui.room = s.predecessor_msg_trashed ? M.predecessor.id : null; openPanel('messenger'); if (s.predecessor_msg_trashed) commit((st) => L.readPredecessor(st)); } },
-        icon('trash'), s.predecessor_msg_trashed && !s.predecessor_msg_read ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : null),
+        /* 휴지통은 메신저함의 [휴지통] 탭에서만 연다 — 상단 아이콘은 두지 않는다 (D111) */
         iconBtn('user', '사원 정보', 'profile')),
       h('span', { class: 'in-date mono' }, I.date));
   }
@@ -282,22 +335,44 @@ window.R01 = window.R01 || {};
       }));
     }
     const roomName = ui.room ? (rooms.concat(inTrash).find((r) => r.id === ui.room) || {}).name || '' : '';
+
+    /* 휴지통 (D112): 탭이 아니라 목록 오른쪽 아래에 떠 있는 버튼으로 연다.
+       버튼을 한 번 누르면 알림 점이 사라지고(trash_opened), [돌아가기]로 [전체] 목록으로 되돌아간다 */
+    const openTrash = () => {
+      if (ui.roomTab === 'trash') return;
+      R.sound.play(7);
+      ui.roomTab = 'trash'; ui.room = null;
+      if (s.trash_opened) R.app.render(); else commit((st) => { st.trash_opened = true; });
+    };
+    const leaveTrash = () => { R.sound.play(5); ui.roomTab = 'all'; ui.room = null; R.app.render(); };
+    const trashFab = h('button', {
+      type: 'button', class: 'msgr-trash-fab' + (ui.roomTab === 'trash' ? ' on' : ''),
+      'aria-label': R.TRASH.open, title: R.TRASH.open, onClick: openTrash },
+    icon('trash'),
+    s.predecessor_msg_trashed && !s.trash_opened ? h('span', { class: 'dot', 'aria-label': '새 항목' }) : null);
+
+    /* 휴지통을 보는 동안에는 탭 줄 대신 [휴지통] 표시와 [돌아가기]를 둔다 */
+    const head = ui.roomTab === 'trash'
+      ? h('div', { class: 'msgr-trashbar' },
+        h('span', { class: 'msgr-trash-title' }, icon('trash'), R.TRASH.label),
+        h('button', { type: 'button', class: 'msgr-back', onClick: leaveTrash }, R.TRASH.back))
+      : h('div', { class: 'msgr-tabs' }, [['all', '전체'], ['group', '그룹']].map(([k, l]) =>
+        h('button', { type: 'button', class: ui.roomTab === k ? 'on' : '',
+          onClick: () => { ui.roomTab = k; R.app.render(); } }, l)));
+
     return h('div', { class: 'msgr', role: 'dialog', 'aria-label': '사내 메신저' },
       h('div', { class: 'msgr-side' },
         h('div', { class: 'msgr-head' }, icon('mail'), h('strong', null, '사내 메신저'),
           h('button', { type: 'button', class: 'msgr-x', 'aria-label': '닫기', onClick: closePanel }, '×')),
         search,
-        /* [개인] 자리에 [휴지통]을 둔다 — 래미가 치운 쪽지를 바로 그 자리에서 찾을 수 있게 */
-        h('div', { class: 'msgr-tabs' }, [['all', '전체'], ['trash', R.TRASH.label], ['group', '그룹']].map(([k, l]) => {
-          const dot = k === 'trash' && s.predecessor_msg_trashed && !s.predecessor_msg_read;
-          return h('button', { type: 'button', class: (ui.roomTab === k ? 'on' : '') + (k === 'trash' ? ' tab-trash' : '') + (k === 'trash' && ui.trashLanded ? ' landed' : ''),
-            onClick: () => { ui.roomTab = k; R.app.render(); } }, l, dot ? h('span', { class: 'dot', 'aria-label': '읽지 않음' }) : null);
-        })),
-        roomsBox),
+        head,
+        h('div', { class: 'msgr-rooms-wrap' }, roomsBox, trashFab)),
       h('div', { class: 'msgr-main' },
         h('div', { class: 'msgr-main-head' }, h('strong', null, roomName), headSub ? h('span', null, headSub) : null),
         view,
-        h('div', { class: 'msgr-input' }, h('input', { disabled: true, 'aria-label': '메시지 입력 (사용할 수 없음)' }), h('span', { class: 'msgr-send', 'aria-hidden': 'true' }, icon('send')))));
+        /* 휴지통에서 연 대화방에는 입력칸을 두지 않는다 — 자리를 비우는 게 아니라 영역째 없앤다 (D112) */
+        ui.roomTab === 'trash' ? null
+          : h('div', { class: 'msgr-input' }, h('input', { disabled: true, 'aria-label': '메시지 입력 (사용할 수 없음)' }), h('span', { class: 'msgr-send', 'aria-hidden': 'true' }, icon('send')))));
   }
 
   /* ---------- 사원 정보 (사원정보.jpg 시안) ---------- */
@@ -347,7 +422,8 @@ window.R01 = window.R01 || {};
       h('p', { class: 'note-zoom-tip' }, '쪽지를 누르면 크게 볼 수 있어요.'),
       h('p', { class: 'note-hint' }, CN.note),
       s.security_code_correct ? h('p', { class: 'mono accent' }, CN.codeLabel + ' ' + CN.code + ' ✓')
-        : h('div', { class: 'row' }, code, button('입력', submit, { primary: true })));
+        : [h('div', { class: 'row' }, code, button('입력', submit, { primary: true })),
+          h('p', { class: 'note-lang' }, CN.langHint)]);      // 한글·영어 모두 받는다는 안내 (D111)
   }
 
   /* 래미 AI 창 (래미_대화창_1.png 시안): 위로 내민 래미 + 이름 줄([대화기록]·닫기) + 대화 영역 + 질문 칩 + 입력 줄 */
@@ -389,6 +465,8 @@ window.R01 = window.R01 || {};
 
   /* ---------- 페이지 ---------- */
   R.pages['02'] = function (s) {
+    R.sound.stop('web2', 1);          // 인트라넷 화면으로 넘어오면 웹툰 2부 음악을 1초 페이드아웃 (D110)
+    R.sound.stop('web1', 1);          // 1부 음악이 남아 있는 경우(이름 입력을 건너뛴 복원 등)도 여기서 정리
     autoScenes(s);
     let over = null;
     if (ui.panel === 'messenger') over = messenger(s);

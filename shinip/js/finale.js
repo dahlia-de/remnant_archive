@@ -19,6 +19,18 @@ window.R01 = window.R01 || {};
     })();
   }
 
+  /* 엔딩 본문에서 ENDING_TEXT.mark 에 적힌 말만 노란 글씨로 감싼다 (D116).
+     문장과 띄어쓰기는 그대로 두고 그 말만 <span class="end-mark"> 로 나눈다.
+     조사는 목록에 없으므로 저절로 본문 색으로 남는다 */
+  function markBody(text, words) {
+    if (!words || !words.length) return text;
+    const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('(' + words.slice().sort((a, b) => b.length - a.length).map(esc).join('|') + ')', 'g');
+    const parts = text.split(re);
+    if (parts.length === 1) return text;
+    return parts.filter((t) => t !== '').map((t) => (words.includes(t) ? h('span', { class: 'end-mark' }, t) : t));
+  }
+
   /* ---------- 신원 확인 (9절 3~5단계) ---------- */
   let scanDone = false;
   let scanSfx = false;     // 27 분석 완료음은 한 번만 (화면을 다시 그려도 반복하지 않게)
@@ -151,8 +163,9 @@ window.R01 = window.R01 || {};
     }), reduced() ? 0 : 1600);
   }
 
-  function postlude(next, label = F.toJoint, finish = false, accessibleLabel = label) {
+  function postlude(next, label = F.toJoint, finish = false, accessibleLabel = label, sfx = null) {
     return h('div', { class: 'row end' }, h('button', { type: 'button', class: label === null ? 'dialogue-advance-button' : 'btn primary', 'aria-label': accessibleLabel, onClick: () => {
+      if (sfx) R.sound.play(sfx);
       commit((st) => {
         st.ending_postlude = next;
         if (finish) st.page = 'collection';
@@ -168,10 +181,12 @@ window.R01 = window.R01 || {};
     play.hidden = true;
     const screen = h('section', { class: 'case02-screen case02-film' }, film, play);
     let finishing = false;
+    let noiseSfx = false;                      // 5초 글리치음은 영상 한 번에 한 번만 (D110)
     function finish() {
       if (finishing || !screen.isConnected) return;
       finishing = true;
       play.hidden = true;
+      R.sound.stop('end1glitch', 0.05);        // 영상이 끝나 암전되는 순간 효과음도 정지 (D110)
       screen.classList.add('case02-blackout');
       setTimeout(() => {
         if (!screen.isConnected) return;
@@ -182,6 +197,7 @@ window.R01 = window.R01 || {};
     function startNoise(time) {
       if (finishing || !screen.isConnected || time < 5) return false;
       screen.classList.add('case02-signal-loss');
+      if (!noiseSfx) { noiseSfx = true; R.sound.play('end1glitch'); }   // 노이즈와 동시에 한 번 (D110)
       return true;
     }
     if (!reduced() && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -214,12 +230,19 @@ window.R01 = window.R01 || {};
   }
 
   function case02Title() {
+    /* 엔딩 1·2가 함께 쓰는 마지막 전환 (D114). 아이콘만 있던 넘기기 버튼을 글자가 보이는 버튼으로 바꾸고,
+       제목 연출이 끝난 뒤 떠오르듯 나타나게 한다 (움직임은 css/base.css 의 .case02-next, 연출 줄이기면 빠진다) */
+    const next = postlude(null, F.toCollection, true);
+    next.classList.add('case02-next');
     return h('section', { class: 'case02-screen case02-title' },
       h('h2', { tabindex: '-1' }, 'CASE 02 · 두 번째 실험자의 기억'),
-      postlude(null, null, true, '엔딩 수집 보기'));
+      next);
   }
 
   function participantReview() {
+    /* 엔딩 3 배경음 (D110): [추가 자료 확인하기] 직후 2초 암전과 함께 시작해 엔딩 수집까지 이어진다.
+       화면을 다시 그려도 처음부터 다시 틀지 않게 한 판에 한 번만 */
+    if (!end3Bgm && R.sound.play('end3bgm')) end3Bgm = true;   // 소리가 아직 열리지 않았으면(새로고침 직후) 다음 그리기에서 다시 시도
     const rows = [
       ['HUMAN-01', '종료'],
       ['HUMAN-02', '종료'],
@@ -233,7 +256,7 @@ window.R01 = window.R01 || {};
           h('p', { class: 'end-document-meta' }, '05-D 이전 실험 참가자 자료 · 06-A 통합 실험 보고서 발췌'),
           h('dl', { class: 'end-participant-list' }, rows.map(([id, status]) =>
             h('div', null, h('dt', { class: 'mono' }, id), h('dd', null, status))))),
-        postlude('correction', '다음 페이지')));
+        postlude('correction', '다음 페이지', false, '다음 페이지', 'end3page')));   // 쪽 넘김 소리 한 번, 배경음은 계속 (D110)
   }
 
   function correctionView(s) {
@@ -295,6 +318,7 @@ window.R01 = window.R01 || {};
   let endPhase = 'seq';
   let endFor = null;
   let logoutSfx = false;    // 29-1 로그아웃 효과음은 엔딩 1 한 번에 한 번만 (D88)
+  let end3Bgm = false;      // 엔딩 3 배경음은 한 판에 한 번만 시작한다 (D110)
   P.ending = function (s) {
     if (s.ending_id === 3) {
       if (s.ending_postlude === 'participant-review') return participantReview();
@@ -304,7 +328,7 @@ window.R01 = window.R01 || {};
       if (s.ending_postlude === 'case02-film') return case02Film();
       if (s.ending_postlude === 'case02-title') return case02Title();
     }
-    if (endFor !== s.ending_id) { endFor = s.ending_id; endPhase = 'seq'; logoutSfx = false; R.sound.play({ 1: 29, 2: 30, 3: 31 }[s.ending_id]); }   // 엔딩 연출 시작음 (D83)
+    if (endFor !== s.ending_id) { endFor = s.ending_id; endPhase = 'seq'; logoutSfx = false; end3Bgm = false; R.sound.play({ 1: 29, 2: 30, 3: 31 }[s.ending_id]); }   // 엔딩 연출 시작음 (D83)
     const E = R.ENDING_TEXT[s.ending_id];
     if (endPhase === 'seq') {
       const box = h('div', { class: 'seq' });
@@ -326,7 +350,7 @@ window.R01 = window.R01 || {};
       const less = g === 'INCOMPLETE' && s.ending_id !== 3 ? (s.ending_id === 1 ? '일부 항목: ' + F.lacking : '이전 결과 일부: ' + F.unknown) : null;
       const view = h('section', { class: 'ending-screen end-result' },
         h('h2', { class: 'end-head' }, E.head), h('p', { class: 'mono muted' }, E.sub),
-        h('div', { class: 'end-body' }, E.body.map((t) => h('p', null, t))),
+        h('div', { class: 'end-body' }, E.body.map((t) => h('p', null, markBody(t, E.mark)))),
         h('div', { class: 'end-rami' }, h('span', { class: 'mono' }, 'RAMI SYSTEM MESSAGE'), E.rami.map((t) => h('p', null, '“' + t + '”'))),
         h('div', { class: 'end-grade' }, h('span', null, '조사 완성도'), h('strong', { class: 'mono' }, R.GRADE_LABEL[g]),
           extra ? h('p', { class: 'small' }, extra) : null, less ? h('p', { class: 'small warn' }, less) : null),

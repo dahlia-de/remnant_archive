@@ -31,6 +31,7 @@ window.R01 = window.R01 || {};
   const last = {};       // id → 마지막 재생 시각
   const active = {};     // id → 재생 중인 소리 (clip·loop 정리용)
   const pending = {};    // id → 파일을 준비하는 중 (두 번 시작하지 않게)
+  const gen = {};        // id → 재생 세대. stop 뒤에 뒤늦게 준비가 끝난 소리는 버린다 (긴 음악이 꺼진 뒤 울리지 않게, D110)
 
   function buildGraph() {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -131,15 +132,17 @@ window.R01 = window.R01 || {};
     if (useWA) {
       if (!ctx) return;
       const asked = Date.now();
+      const mine = gen[id] = (gen[id] || 0) + 1;
       const p = decoded(c.file);
       if (!p) return;
       pending[id] = true;
       p.then((b) => {
+        if (gen[id] !== mine) return;                          // 그 사이에 멈췄거나 다시 틀었다
         delete pending[id];
         if (Date.now() - asked > (c.maxWait || 400)) return;   // 늦게 받은 소리는 버린다 (화면과 어긋나지 않게). 긴 배경음은 maxWait로 더 기다린다
         if (active[id]) active[id].stop(RESTART_FADE);
         active[id] = startWA(id, c, b);
-      }).catch(() => { delete pending[id]; /* 파일 없음 */ });
+      }).catch(() => { if (gen[id] === mine) delete pending[id]; /* 파일 없음 */ });
     } else {
       active[id] = startEl(id, c);
     }
@@ -177,7 +180,26 @@ window.R01 = window.R01 || {};
       if (!still || still()) { const h = startEl(id, c); active[id] = h; h.el.play().catch(() => { if (active[id] === h) delete active[id]; }); }
     }
   };
-  S.stop = function (id, fade) { if (active[id]) { active[id].stop(fade == null ? 0.15 : fade); delete active[id]; } };
+  /* 화면이 열리자마자 시작해야 하는 음악 (인트로 컷신, D110).
+     첫 사용자 입력 전이면 브라우저가 막을 수 있으므로, 일단 시도해 보고 안 되면 첫 입력에서 한 번만 다시 시도한다.
+     still()이 false가 되면(그 장면을 이미 지났으면) 시작하지 않는다 */
+  S.playWhenReady = function (id, still) {
+    if (unlocked) { S.play(id); return; }
+    S.tryPlay(id, still);
+    const go = () => {
+      window.removeEventListener('pointerdown', go, true);
+      window.removeEventListener('keydown', go, true);
+      setTimeout(() => { if ((!still || still()) && !S.playing(id)) S.play(id); }, 0);   // unlock() 이 먼저 돌도록 한 박자 뒤
+    };
+    window.addEventListener('pointerdown', go, true);
+    window.addEventListener('keydown', go, true);
+  };
+  /* 정지: 재생 중이면 fade초에 걸쳐 끄고, 아직 준비 중이면 그 재생을 취소한다 (늦게 시작하지 않게) */
+  S.stop = function (id, fade) {
+    gen[id] = (gen[id] || 0) + 1;
+    delete pending[id];
+    if (active[id]) { active[id].stop(fade == null ? 0.15 : fade); delete active[id]; }
+  };
   S.playing = (id) => !!active[id] || !!pending[id];
   /* 미리 받아 두기 (첫 재생이 늦지 않게). Web Audio에서만 의미가 있다 */
   S.preload = function (ids) {

@@ -40,6 +40,16 @@
 .tut-ok{ margin:6px 0 0 auto; }
 .tut-ok[hidden]{ display:none; }
 
+/* 눌러야 넘어가는 단계 — 누를 곳을 또렷하게 깜빡인다 (D111) */
+.tut-root.mode-click .tut-ring{
+  border-color:rgba(86,240,205,1);
+  animation:tutRingClick .9s ease-in-out infinite;
+}
+@keyframes tutRingClick{
+  0%,100%{ box-shadow:0 0 0 3px rgba(86,240,205,.26), 0 0 20px rgba(86,240,205,.5), inset 0 0 12px rgba(86,240,205,.16) }
+  50%{ box-shadow:0 0 0 7px rgba(86,240,205,.42), 0 0 34px rgba(86,240,205,.8), inset 0 0 18px rgba(86,240,205,.3) }
+}
+
 /* 대상이 아직 없을 때: 화면 전체를 덮고 대사창을 가운데 */
 .tut-root.no-target .tut-ring,
 .tut-root.no-target .tut-arrow{ display:none; }
@@ -52,6 +62,7 @@
 
 @media (prefers-reduced-motion:reduce){
   .tut-ring,.tut-arrow{ animation:none; }
+  .tut-root.mode-click .tut-ring{ animation:none; }
 }
 
 /* 좁은 화면에서 깨지지만 않게 (PC 전용 게임 — D80) */

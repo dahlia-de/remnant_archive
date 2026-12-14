@@ -88,6 +88,7 @@ window.R01 = window.R01 || {};
           apply));
     }
     if (s.opening_step === 'resume') {
+      R.sound.stop('web1', 2);        // 사원증을 만들 이름 입력 창 — 웹툰 1부 음악을 2초 페이드아웃 (D110). 건너뛰어도 여기서 꺼진다
       const input = h('input', { class: 'input', maxlength: '16', placeholder: '이름', 'aria-label': '이름' });
       const submit = () => { pickedAvatar = null; commit((st) => L.submitResume(st, input.value)); };
       setTimeout(() => input.focus(), 0);
@@ -121,6 +122,7 @@ window.R01 = window.R01 || {};
      introcut.js·introcuts.js 를 못 불러왔으면 건너뛰고 바로 다음으로 간다 */
   P.playIntroPart2 = function (done) {
     if (!window.IntroCut || !window.INTRO_CUTS) { done(); return; }
+    R.sound.play('web2');             // 두 번째 웹툰과 함께 음악 시작 — 02 인트라넷에서 1초 페이드아웃 (D110)
     window.IntroCut.play({
       cuts: window.INTRO_CUTS.part2,
       base: window.INTRO_CUTS.base,
@@ -137,6 +139,11 @@ window.R01 = window.R01 || {};
       if (window.IntroCut && window.INTRO_CUTS) {
         if (!introPart1) {
           introPart1 = true;
+          // 첫 웹툰이 화면에 나타날 때 음악 시작 (D110). 페이지를 막 열었을 때라 첫 입력을 기다려야 할 수 있다
+          R.sound.playWhenReady('web1', () => {
+            const st = R.app.state;
+            return st && st.page === '01' && ['monologue', 'posting'].includes(st.opening_step);
+          });
           const done = () => { introPart1 = false; commit((st) => L.openingNext(st)); };
           setTimeout(() => window.IntroCut.play({
             cuts: window.INTRO_CUTS.part1,
@@ -455,7 +462,8 @@ window.R01 = window.R01 || {};
   /* 2절 — 수색1에 처음 들어왔을 때: 추리 메모장 → My Archive → 수색 목표 */
   function runSearch1Tutorial() {
     if (!canTut() || R.tut.running()) return;
-    R.tut.run(R.tut.steps('search1'), {
+    /* 첫 단계는 [추리 메모장]을 눌러야 넘어간다. 눌러서 열린 메모장은 다음 단계로 갈 때 닫는다 (D111) */
+    R.tut.run(R.tut.steps('search1', { closeMemo: () => P.closeMemo() }), {
       onEnd: () => commit((st) => { st.tut_search1_done = true; })
     });
   }
@@ -466,7 +474,7 @@ window.R01 = window.R01 || {};
     if (!canTut() || R.tut.running()) return;
     const s = R.app.state;
     let steps = R.tut.steps('combo');
-    if (s.connection_C01) steps = steps.slice(-1);
+    if (s.connection_C01) steps = steps.slice(-2);     // 새 단서 안내 + [래미 AI] 안내만 (D100 ⑥ · D115)
     R.tut.run(steps, { onEnd: () => commit((st) => { st.tut_combo_done = true; }) });
   }
 
@@ -481,7 +489,7 @@ window.R01 = window.R01 || {};
   /* 수색1에서 기록이 남은 채 [면담 시작]을 눌렀을 때 — 짧게 알려만 준다 (조합 결과 카드는 세지 않는다) */
   function sayNotYet() {
     if (!canTut()) return;
-    R.tut.run([{ text: R.RAMI.tutorial.notYet, target: null, mode: 'confirm', face: 'basic' }], {
+    R.tut.run([{ text: R.RAMI.tutorial.notYet, target: null, mode: 'confirm', face: 'sad' }], {   // 이 대사에서만 슬픈 표정 (D111)
       onEnd: () => {}
     });
   }
@@ -669,9 +677,10 @@ window.R01 = window.R01 || {};
       prevSrc ? h('img', { class: 'iv-face iv-face-prev', src: prevSrc, alt: '' }) : null,
       h('img', { class: 'iv-face' + (flash ? ' is-change' : ''), src: ivSrc(viewWho, face), alt: st.name }));
     const sayLines = ivSay[viewWho] || [[viewWho, d.intro]];      // 질문 전에는 그 직원의 첫 대사
+    /* 말풍선 안에는 직원 이름을 다시 적지 않는다 — 바로 위 .iv-name 과 겹친다. 되묻는 ‘나’만 남긴다 (D111) */
     const bubble = h('div', { class: 'iv-bubble' }, sayLines.map(([who, line]) =>
       h('div', { class: 'iv-line' + (who === '플레이어' ? ' is-me' : '') },
-        h('p', { class: 'iv-line-who mono' }, who === '플레이어' ? '나' : R.staffName(who)),
+        who === '플레이어' ? h('p', { class: 'iv-line-who mono' }, '나') : null,
         h('p', { class: 'iv-line-text' }, line))));
 
     /* 질문 목록. 이미 한 질문은 [기록됨] 으로 남고 누를 수 없다 */
@@ -702,7 +711,11 @@ window.R01 = window.R01 || {};
         h('div', { class: 'rec-a' }, qa.lines.map(([who, line]) => h('p', { class: who === '플레이어' ? 'rec-me' : '' },
           h('strong', null, who === '플레이어' ? '나' : R.staffName(who)), ' ' + line))));
     }) : [h('p', { class: 'muted rec-empty' }, '아직 진술을 받지 않았습니다.')];
-    setTimeout(() => { const box = document.querySelector('.iv-rec'); if (box) box.scrollTop = box.scrollHeight; }, 0);
+    const recBox = h('div', { class: 'iv-rec' }, rec);
+    const recWrap = h('details', { class: 'iv-recwrap' },
+      h('summary', { class: 'mono' }, '진술 기록 보기'), recBox);
+    /* 열 때마다 맨 위부터 보여 준다 (예전에는 그릴 때 맨 아래로 내려 두어 열면 끝부분이 보였다, D111) */
+    recWrap.addEventListener('toggle', () => { if (recWrap.open) recBox.scrollTop = 0; });
     if (!ivTimer) ivTimer = setInterval(ivTick, 1000);
 
     const nextHint = !canAsk && turn && s['interview_' + viewWho + '_done']
@@ -727,9 +740,7 @@ window.R01 = window.R01 || {};
               bubble)),
           h('div', { class: 'qs ivq-list' }, qs),
           nextHint,
-          h('details', { class: 'iv-recwrap' },
-            h('summary', { class: 'mono' }, '진술 기록 보기'),
-            h('div', { class: 'iv-rec' }, rec)))),
+          recWrap)),
       h('div', { class: 'row end' },
         h('span', { class: 'mono muted' }, 'STATEMENTS ' + total + ' / 12'),
         button('2차 조사 시작 →', () => commit((x) => L.go(x, '05')), { primary: true, disabled: !s.interview_completed })));
@@ -756,6 +767,7 @@ window.R01 = window.R01 || {};
 
   /* ---------- My Archive — 오른쪽 사이드바 (래미 AI 창과 같은 형태). 조합 화면은 4단계 ---------- */
   let archiveTab = 'all';
+  let hintCard = null;           // 래미 AI 힌트에서 고른 카드 (화면에만 있는 상태, D113)
   let slots = [null, null];      // 단서 조합 영역 두 칸 (화면에만 있는 상태)
   let comboMsg = null;           // 마지막 조합 결과 안내
   P.archivePanel = function (s, onClose) {
@@ -768,15 +780,23 @@ window.R01 = window.R01 || {};
       const i = slots[0] === null ? 0 : slots[1] === null ? 1 : 1;
       slots[i] = k; comboMsg = null; R.sound.play(22); draw();
     };
-    const archCard = (title, meta, onClick, key) => {
+    /* info: 래미 AI 힌트에서 가리키는 카드 ({ key } 자료 카드 / { combo } 조합 결과 카드).
+       힌트가 열려 있는 동안 카드 클릭은 힌트 대상 선택이 되고, 자료 창을 열거나 조합 칸을 바꾸지 않는다 (D113) */
+    const archCard = (title, meta, onClick, key, info) => {
       const gray = key && canCombine && triedWith(key);
+      const hinting = !!(R.hint && R.hint.active());
+      const tag = info || (key ? { key: key, name: title } : null);
+      const picked = hinting && tag && hintCard && (tag.key ? hintCard.key === tag.key : hintCard.combo === tag.combo);
+      const card = h('button', { type: 'button', class: 'arch-card' + (picked ? ' hint-on' : ''),
+        draggable: key && canCombine && !hinting ? 'true' : null,
+        onClick: () => { if (hinting && tag) { hintCard = tag; R.hint.pickCard(tag, card); draw(); } else onClick(); } },
+      h('span', { class: 'arch-title' }, title), h('span', { class: 'arch-meta' }, meta));
       const row = h('div', { class: 'arch-row' + (gray ? ' tried' : '') + (key && slots.includes(key) ? ' picked' : '') },
-        h('button', { type: 'button', class: 'arch-card', onClick, draggable: key && canCombine ? 'true' : null },
-          h('span', { class: 'arch-title' }, title), h('span', { class: 'arch-meta' }, meta)),
+        card,
         key && canCombine ? h('button', { type: 'button', class: 'arch-add', 'aria-label': title + ' 조합 칸에 놓기',
           'data-clue': key,                                   // 튜토리얼이 이 [+]를 찾아 강조한다
           disabled: gray || slots.includes(key), onClick: () => put(key) }, '+') : null);
-      if (key && canCombine) row.firstChild.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', key); });
+      if (key && canCombine && !hinting) card.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', key); });
       return row;
     };
     const slotBox = (i) => {
@@ -828,16 +848,38 @@ window.R01 = window.R01 || {};
         h('div', { class: 'side-tabs' }, [['all', '전체'], ['doc', '문서'], ['cctv', 'CCTV'], ['combo', '단서 조합']].map(([k, label]) =>
           h('button', { type: 'button', class: (archiveTab === k ? 'on' : '') + (k === 'combo' ? ' tab-combo' : ''), onClick: () => { archiveTab = k; draw(); } }, label))),
         raw.length || news.length ? h('div', { class: 'side-list' },
-          raw.map((c) => archCard(c.name, typeLabel(c) + ' · ' + foundAt(c) + (c.bundle ? ' · ' + R.BUNDLES[c.bundle] : ''), () => showEvidence(c), c.key === '06G' ? null : c.key)),
-          news.map((id) => archCard(R.CONNECTIONS[id].card, '단서 조합', () => showConnection(s, id))))
+          raw.map((c) => archCard(c.name, typeLabel(c) + ' · ' + foundAt(c) + (c.bundle ? ' · ' + R.BUNDLES[c.bundle] : ''),
+            () => showEvidence(c), c.key === '06G' ? null : c.key, { key: c.key, name: c.name })),
+          news.map((id) => archCard(R.CONNECTIONS[id].card, '단서 조합', () => showConnection(s, id), null,
+            { combo: id, name: R.CONNECTIONS[id].card })))
           : h('p', { class: 'muted side-empty' }, R.INTRANET.archiveEmpty));
     }
     slots = slots.map((k) => (k && L.has(s, k) ? k : null));
     draw();
+    /* [래미 AI] — My Archive 를 열 수 있는 화면이면 언제나 보인다 (D115, D113 ① 변경).
+       02 사내 인트라넷은 상단 바 자체가 없어 여기에 걸리지 않는다 */
+    const RH = R.RAMI_HINTS;
+    let hintBtn = null;
+    /* 힌트창을 여닫을 때 버튼의 켜짐 표시를 직접 맞춘다 — 이 줄은 draw() 로 다시 그려지지 않는다 */
+    const markHint = () => { if (hintBtn) hintBtn.classList.toggle('on', R.hint.active()); };
+    const hintRow = R.hint && RH
+      ? h('div', { class: 'side-hint' },
+        (hintBtn = h('button', { type: 'button', class: 'in-icon rami rami-hint-btn' + (R.hint.active() ? ' on' : ''),
+          'aria-label': RH.ui.open, title: RH.ui.open,          // 글자 대신 사내 인트라넷의 래미 아이콘 (D117)
+          onClick: () => {
+            if (R.tut && R.tut.running()) return;            // 안내 중에는 강조만 한다 (D115)
+            if (R.hint.active()) { R.hint.close(); markHint(); return; }
+            hintCard = null;
+            R.hint.open(s, { onClose: () => { hintCard = null; markHint(); draw(); } });
+            markHint();
+            draw();
+          } }, R.inIcon ? R.inIcon('rami') : RH.ui.open)),
+        h('span', { class: 'side-hint-demo mono' }, RH.demoBadge))
+      : null;
     return h('aside', { class: 'side-panel', role: 'dialog', 'aria-label': 'My Archive' },
       h('div', { class: 'side-head' }, h('strong', null, 'My Archive'), h('span', { class: 'muted mono' }, '총 ' + s.clue_order.length + '건'),
         h('button', { type: 'button', class: 'msgr-x', 'aria-label': '닫기', onClick: onClose }, '×')),
-      body);
+      hintRow, body);
   };
 
   /* 단서 조합 카드(NEW 카드)를 누르면: 조합한 두 자료와 추론 결과 문장 (7절) */
@@ -862,6 +904,8 @@ window.R01 = window.R01 || {};
   /* 추리 메모장 (인트라넷 UI/추리 메모장.png 시안): 상단 머리줄 버튼·M 키로 연다 (D97). 쓰는 대로 진행 칸에 저장 */
   /* 한 번도 열지 않았으면 메모장 버튼에 표시 점 (D97) */
   P.memoDot = (s) => (s.memo_opened ? null : h('span', { class: 'memo-dot', 'aria-hidden': 'true' }));
+  let memoClose = null;                                     // 열려 있는 메모장을 다른 곳(안내)에서 닫을 수 있게 (D111)
+  P.closeMemo = function () { if (memoClose) memoClose(); };
   P.memo = function () {
     if (document.querySelector('.memo-over')) return;
     const st = R.app.state;
@@ -875,7 +919,7 @@ window.R01 = window.R01 || {};
     const save = () => { clearTimeout(timer); R.app.state.memo = area.value; R.store.saveCase(R.app.state); };
     area.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(save, 400); });
     const over = h('div', { class: 'memo-over', role: 'dialog', 'aria-modal': 'true', 'aria-label': '추리 메모장' });
-    const close = () => { save(); over.remove(); window.removeEventListener('keydown', esc, true); };
+    const close = () => { save(); over.remove(); window.removeEventListener('keydown', esc, true); memoClose = null; };
     // Esc는 메모장만 닫는다 (뒤의 My Archive·인트라넷 창은 그대로)
     const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } };
     over.append(h('div', { class: 'memo' },
@@ -884,6 +928,7 @@ window.R01 = window.R01 || {};
       area,
       h('div', { class: 'memo-foot' }, h('span', { class: 'memo-saved' }, '이 브라우저에 자동 저장'), h('span', { class: 'muted' }, 'Esc로 닫기'))));
     over.addEventListener('click', (e) => { if (e.target === over) close(); });
+    memoClose = close;
     window.addEventListener('keydown', esc, true);
     document.body.append(over);
     area.focus();
@@ -892,7 +937,8 @@ window.R01 = window.R01 || {};
   /* 수색 화면의 [My Archive] 버튼: 같은 사이드바를 화면 위에 띄운다 */
   P.archive = function (s) {
     const over = h('div', { class: 'in-over side' });
-    const close = () => { over.remove(); document.removeEventListener('keydown', esc); };
+    /* My Archive 를 닫으면 래미 AI 힌트도 함께 닫는다 (D113) */
+    const close = () => { if (R.hint && R.hint.active()) R.hint.close(); over.remove(); document.removeEventListener('keydown', esc); };
     const esc = (e) => { if (e.key === 'Escape') close(); };
     over.addEventListener('click', (e) => { if (e.target === over) close(); });
     document.addEventListener('keydown', esc);

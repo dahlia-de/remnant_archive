@@ -1,0 +1,44 @@
+/* 래미 AI 힌트 (D113) — 튜토리얼 대사창(css/tutorial.css)과 같은 모양을 쓰되,
+   화면을 덮거나 입력을 막지 않는다. 힌트를 보는 동안 My Archive 카드를 직접 골라야 하기 때문이다. */
+
+.rh-root{ position:fixed; inset:0; z-index:2147481500; pointer-events:none; }
+
+/* 래미 + 대사창 — tut-box 와 같은 생김새 */
+.rh-box{ position:fixed; display:flex; align-items:flex-end; gap:6px; width:min(400px,calc(100vw - 24px)); pointer-events:none; }
+.rh-face{ flex:none; width:clamp(74px,8vw,104px); aspect-ratio:1; background:no-repeat center/contain;
+  filter:drop-shadow(0 6px 12px rgba(0,0,0,.6)); }
+.rh-bubble{ position:relative; flex:1; pointer-events:auto; padding:13px 15px 12px;
+  background:rgba(8,13,16,.96); border:1px solid rgba(86,240,205,.45); border-radius:10px;
+  box-shadow:0 10px 32px rgba(0,0,0,.6); }
+.rh-text{ margin:0; font-size:clamp(12px,1.1vw,14px); line-height:1.62; color:var(--text,#e4f3ef); word-break:keep-all; }
+
+/* 질문·진행 버튼 */
+.rh-asks{ display:flex; flex-direction:column; align-items:flex-start; gap:5px; margin-top:10px; }
+.rh-asks:empty{ margin-top:0; }
+.rh-btn{ border:1px solid rgba(86,240,205,.42); background:rgba(86,240,205,.08); color:#d8f5ee;
+  border-radius:999px; padding:5px 13px; font-size:12px; line-height:1.4; cursor:pointer; text-align:left; }
+.rh-btn:hover,.rh-btn:focus-visible{ outline:none; border-color:rgba(86,240,205,.9); background:rgba(86,240,205,.18); color:#fff; }
+
+.rh-x{ position:absolute; top:-10px; right:-10px; width:26px; height:26px; border-radius:50%; cursor:pointer;
+  border:1px solid rgba(86,240,205,.45); background:rgba(8,13,16,.96); color:#9fd9cd; font-size:16px; line-height:1;
+  pointer-events:auto; }
+.rh-x:hover,.rh-x:focus-visible{ outline:none; color:#fff; border-color:rgba(86,240,205,.9); }
+
+/* 고른 카드 옆에 붙는 질문 두 개 — 기본은 카드 왼쪽, 잘리면 오른쪽(.right) */
+.rh-card-asks{ position:fixed; display:none; flex-direction:column; gap:6px; width:200px; pointer-events:auto; }
+.rh-card-asks.on{ display:flex; }
+.rh-card-asks .rh-btn{ width:100%; background:rgba(8,13,16,.96); box-shadow:0 8px 20px rgba(0,0,0,.5); }
+.rh-card-asks::after{ content:''; position:absolute; top:16px; right:-6px; width:0; height:0;
+  border-top:6px solid transparent; border-bottom:6px solid transparent; border-left:6px solid rgba(86,240,205,.5); }
+.rh-card-asks.right::after{ right:auto; left:-6px; border-left:0; border-right:6px solid rgba(86,240,205,.5); }
+
+/* My Archive 머리줄 아래의 [래미 AI] 줄 */
+.side-hint{ display:flex; align-items:center; gap:9px; padding:10px 18px 0; }
+/* 사내 인트라넷 상단의 래미 아이콘과 같은 모양을 쓴다 (D117). 켜져 있으면 테두리가 또렷해진다 */
+.rami-hint-btn.on{ box-shadow:0 0 0 2px var(--accent), 0 0 12px rgba(86,240,205,.45); }
+.side-hint-demo{ font-size:10px; letter-spacing:.06em; color:#7f9a93; }
+
+/* 힌트 대상으로 고른 카드 */
+.arch-card.hint-on{ outline:1px solid rgba(86,240,205,.75); outline-offset:-1px; background:rgba(86,240,205,.1); }
+
+@media (prefers-reduced-motion:reduce){ .rh-btn{ transition:none; } }
