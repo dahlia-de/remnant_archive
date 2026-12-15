@@ -850,14 +850,14 @@ for (const solvedC13 of [false, true]) {
   ok(/draggable: key && canCombine && !hinting/.test(pg), '힌트 모드에서는 카드를 조합 칸으로 끌 수 없음');
   ok(/hintCard = null/.test(pg), '다른 카드를 고르면 이전 선택을 지움');
 
-  /* 닫기: [알겠어]·X·Esc 모두 같은 자리로 */
-  ok(HIN.ui.ok === '알겠어' && HIN.ui.more === '좀 더 알려줘.', '[알겠어]·[좀 더 알려줘.] 이름');
+  /* 닫기: [알았어]·X·Esc 모두 같은 자리로 (D118: 버튼 이름을 시안 그대로) */
+  ok(HIN.ui.ok === '알았어' && HIN.ui.more === '좀 더 알려줘', '[알았어]·[좀 더 알려줘] 이름');
   ok(/H\.close\(\)/.test(hintJs) && /e\.key === 'Escape'/.test(hintJs) && /class: 'rh-x'/.test(hintJs),
-    '[알겠어]·X·Esc 로 닫힘');
+    '[알았어]·X·Esc 로 닫힘');
   ok(/if \(R\.hint && R\.hint\.active\(\)\) R\.hint\.close\(\)/.test(pg), 'My Archive 를 닫으면 힌트도 닫힘');
 
-  /* [좀 더 알려줘.] 는 다음 단계가 있을 때만 */
-  ok(/if \(more\) \{/.test(hintJs), '[좀 더 알려줘.]는 다음 단계가 있을 때만 표시');
+  /* [좀 더 알려줘] 는 다음 단계가 있을 때만 */
+  ok(/if \(more\) \{/.test(hintJs), '[좀 더 알려줘]는 다음 단계가 있을 때만 표시');
   ok(!HIN.comboCard.more, '조합 결과 카드에는 [좀 더 알려줘.] 없음');
   ok(!HIN.missed.none.more && !HIN.combine.choice.more, '대사표에서 — 인 행은 후속 힌트 없음');
 
@@ -881,6 +881,44 @@ for (const solvedC13 of [false, true]) {
   /* 새 판에 저장 칸이 있다 */
   const hs = L.newState();
   ok(hs.hint_used && typeof hs.hint_used === 'object', '새 판에 hint_used 칸');
+
+  /* ── 패널 교체 (D118): 시안 패널UI-01·02·03 ── */
+  /* 버튼 이름·머리줄·인사말이 시안 그대로 */
+  ok(HIN.ask.combine === '단서 조합 방법' && HIN.ask.missed === '놓친 기록 확인'
+    && HIN.ask.next === '지금 할 일 확인' && HIN.ask.ending === '다른 결말 확인 방법'
+    && HIN.ask.clue === '단서에 대한 힌트', 'D118 메인 패널 버튼 다섯 이름이 시안 그대로');
+  ok(HIN.ui.brand === '래미' && HIN.ui.role === 'AI비서' && HIN.ui.greeting === '무엇을 도와드릴까요?'
+    && HIN.ui.back === '도움말', 'D118 머리줄·인사말 문구');
+
+  /* PNG 를 배경으로 깔지 않고 HTML·CSS 로 다시 만든다 */
+  ok(!/패널UI|panelUI|panel-ui/i.test(hintCss) || !/background[^;]*패널UI/i.test(hintCss),
+    'D118 시안 PNG 를 배경으로 깔지 않음');
+  ok(/\.rh-panel\{/.test(hintCss) && /border-radius:26px/.test(hintCss) && /--rh-edge:#54e39d/.test(hintCss),
+    'D118 패널 모양(둥근 모서리·청록 테두리)을 CSS 로 만든다');
+  ok(/--rh-brand:#f2ec5c/.test(hintCss) && /\.rh-brand\{[^}]*color:var\(--rh-brand\)/.test(hintCss),
+    'D118 ‘래미’ 글자가 노란색');
+  ok(/\.rh-tail\{/.test(hintCss) && /rami-hint-btn/.test(hintJs),
+    'D118 말풍선 꼬리가 [래미 AI] 버튼을 가리킨다');
+
+  /* 버튼 아이콘 다섯 개 (퍼즐·문서·체크·두루마리·열쇠) + 마우스를 올리면 밝아진다 */
+  ['combine', 'missed', 'next', 'ending', 'clue'].forEach((k) =>
+    ok(new RegExp(k + ': SVG\\(').test(hintJs), 'D118 ' + k + ' 버튼 아이콘'));
+  ok(/\.rh-item:hover[^{]*\{[^}]*background:rgba\(84,227,157,\.17\)/.test(hintCss), 'D118 버튼에 마우스를 올리면 밝아짐');
+
+  /* 답변 화면: 상자 안에서만 스크롤, 패널 크기는 그대로 */
+  ok(/\.rh-box\{[^}]*height:132px[^}]*overflow-y:auto/.test(hintCss), 'D118 긴 답변은 상자 안에서 스크롤');
+  ok(/\.rh-acts\.one \.rh-act\{/.test(hintCss) && /'rh-acts' \+ \(more \? '' : ' one'\)/.test(hintJs),
+    'D118 [좀 더 알려줘]가 없으면 [알았어] 하나만 가운데');
+  ok(/onClick: \(\) => answerView\(more, null\)/.test(hintJs), 'D118 [좀 더 알려줘]는 같은 상자 안의 글만 바꾼다');
+  ok(/class: 'rh-back', onClick: \(\) => askList\(\)/.test(hintJs), 'D118 ‹ 도움말 로 메인 패널 복귀 (답변 단계 초기화)');
+  ok(/acts\.append\(h\('button', \{ type: 'button', class: 'rh-act', onClick: \(\) => H\.close\(\) \}, U\.ok\)\)/.test(hintJs),
+    'D118 [알았어]로 닫으면 힌트 모드도 끝남');
+
+  /* 래미 그림 — 두 화면 모두 눈웃음 래미를 쓴다 (메인은 머리 위주로 자른다) */
+  ok(R.ASSETS.ramiSmile && fs.existsSync(path.join(dir, R.ASSETS.ramiSmile)), 'D118 눈웃음 래미 그림이 있다');
+  ok(/url\(' \+ \(R\.ASSETS\.ramiSmile \|\| ''\)/.test(hintJs), 'D118 두 화면 모두 눈웃음 래미를 쓴다');
+  ok(!/ramiMeaningful/.test(hintJs), 'D118 턱에 손을 올린 래미는 힌트 패널에서 쓰지 않는다');
+  ok(/\.rh-face\.head\{/.test(hintCss) && /\.rh-face\.full\{/.test(hintCss), 'D118 메인은 머리 자르기, 답변은 전신');
 }
 
 /* ── 엔딩 1·2 → 엔딩 수집 전환 버튼 (D114) ── */

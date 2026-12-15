@@ -9,6 +9,7 @@ R01.ASSETS = {
   rami: 'assets/img/rami.jpg',                     // 인트라넷 UI/래미.jpg (래미 AI 창 머리·대화창 초상)
   ramiBasic: 'assets/img/rami-basic.png',          // 인트라넷 UI/래미/래미_기본.png (대화창 기본 표정)
   ramiMeaningful: 'assets/img/rami-meaningful.png', // 인트라넷 UI/래미/래미_의미심장.png — 지금은 쓰는 곳이 없다 (2차 조사 진입 대사를 뺌)
+  ramiSmile: 'assets/img/rami-smile.png',          // 인트라넷 UI/래미/래미_웃음.png (래미 AI 힌트 메인 패널·답변 화면, D118)
   ramiRealize: 'assets/img/rami-realize.png',      // 인트라넷 UI/래미/래미_깨달음.png (제한구역)
   ramiJoy: 'assets/img/rami-joy.png',              // 인트라넷 UI/래미/래미_기쁨.png (안내 중 기뻐하는 표정 — 새 단서 안내)
   ramiSad: 'assets/img/rami-sad.png',              // 인트라넷 UI/래미/래미_슬픔.png (수색1에서 남은 기록을 알려 줄 때, D111)
