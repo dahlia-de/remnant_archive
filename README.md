@@ -114,7 +114,7 @@ remnant-intro/
 
 ## GitHub Pages로 올리기 (D98)
 
-공개 주소: **https://ga-eul.github.io/remnant_archive/** (커스텀 도메인은 쓰지 않습니다)
+공개 주소: **https://dahlia-de.github.io/remnant_archive/** (커스텀 도메인은 쓰지 않습니다)
 
 | 주소 | 내용 |
 |---|---|
