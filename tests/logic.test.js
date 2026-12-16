@@ -543,7 +543,7 @@ ok(L.clue('06DE').name === '계정 이력 및 시스템 감사 로그', 'D85 06-
     `build_version = desktop/package.json demoLabel (${ver})`);
   ok(/<script src="js\/analytics\.js(\?v=\d+)?">/.test(gameHtml), '게임이 js/analytics.js 를 불러옴');
   ok(/<script src="analytics\.js">/.test(landHtml), '랜딩이 analytics.js 를 불러옴');
-  ok(['topbar', 'hero', 'info'].every((loc) => landHtml.includes(`data-cta="${loc}"`)), '랜딩 플레이 버튼 3곳에 cta_location');
+  ok(['hero', 'info'].every((loc) => landHtml.includes(`data-cta="${loc}"`)), '랜딩 플레이 버튼 2곳에 cta_location');
   ok(/aria-disabled'\) === 'true'\) return;/.test(la), '잠긴 버튼에서는 demo_cta_click 보내지 않음');
 
   const s0 = L.recompute(L.newState());

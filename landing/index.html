@@ -130,11 +130,6 @@
     border:1px solid var(--line); border-radius:999px; padding:5px 13px; background:rgba(22,27,34,.6);
   }
   .chip--on{color:var(--accent); border-color:rgba(63,182,139,.45)}
-  .counter{
-    position:absolute; right:32px; bottom:26px; text-align:right;
-    font-family:var(--mono); font-size:11px; color:var(--dim); letter-spacing:.14em;
-  }
-  .counter b{display:block; color:var(--muted); font-size:15px; font-weight:500; letter-spacing:.06em}
 
   /* ── 화면 전환 ──────────────────────────────── */
   /* 한 번에 한 화면만 보인다. 상단 바 버튼과 각 화면 아래 [이전]·[다음]으로 넘긴다 */
@@ -207,16 +202,13 @@
   .ctrl li::before{content:"›"; position:absolute; left:2px; color:var(--accent)}
 
   /* 시작하기 */
-  .start{display:grid; grid-template-columns:1fr 1fr; gap:18px}
+  .start{display:grid; grid-template-columns:1fr; gap:18px; max-width:620px; margin:0 auto}
   .card{border:1px solid var(--line); border-radius:4px; background:var(--surface); padding:28px; display:flex; flex-direction:column}
   .card h3{margin:0 0 6px; font-size:19px}
   .card .tag{margin:0; font-family:var(--mono); font-size:11px; letter-spacing:.2em; color:var(--accent)}
-  .card ol{margin:16px 0 0; padding-left:20px; color:var(--muted); font-size:14.5px}
-  .card ol li{margin-bottom:8px}
-  .card ol b{color:var(--text); font-weight:500}
   .card p{color:var(--muted); font-size:14.5px}
   .card .btn{margin-top:auto; align-self:flex-start; padding-top:11px}
-  .card ol, .card p{margin-bottom:20px}
+  .card p{margin-bottom:20px}
 
   /* 안내 */
   .notice{border:1px solid #3a2b2b; border-radius:4px; background:#1a1415; padding:26px 28px}
@@ -259,7 +251,6 @@
     .wrap{width:calc(100% - 40px)}
     .story,.specs,.start,.feats,.gifs{grid-template-columns:1fr}
     .steps,.gal{grid-template-columns:repeat(2,1fr)}
-    .counter{display:none}
     .navlinks{overflow-x:auto; gap:0}
     .navlinks button{padding:7px 8px; font-size:12px}
   }
@@ -274,7 +265,6 @@
     .topbar .wrap{flex-wrap:wrap; height:auto; gap:10px; padding:10px 0 0}
     .brand img{height:40px}
     .brand span{font-size:11px; padding:4px 7px 3px 9px}
-    .topbar .btn--primary{display:none}   /* 플레이 버튼은 히어로·시작하기 화면에 맡긴다 */
     .navlinks{
       order:3; width:100%; margin:0 -16px; padding:0 16px 8px; gap:0;
       overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none;
@@ -334,7 +324,6 @@
       <button type="button" data-screen="notice">안내</button>
       <button type="button" data-screen="next">다음 기록</button>
     </nav>
-    <a class="btn btn--primary" data-link="play" data-cta="topbar" href="#">브라우저로 플레이</a>
   </div>
 </header>
 
@@ -355,7 +344,6 @@
     </p>
     <div class="hero__cta">
       <a class="btn btn--primary btn--lg" data-link="play" data-cta="hero" href="#">브라우저로 플레이</a>
-      <a class="btn btn--lg" data-link="download" href="#">Windows 다운로드</a>
     </div>
     <div class="chips">
       <span class="chip chip--on">무료 데모</span>
@@ -365,7 +353,6 @@
       <span class="chip">PC 전용</span>
     </div>
   </div>
-  <div class="counter">ARCHIVED MEMORIES<b id="counter">1,204,331</b>건 보존 중</div>
 </div>
 
 <!-- ─────────────────────────── 소개 -->
@@ -500,17 +487,6 @@
         <p data-pc-note hidden><b>휴대폰·태블릿에서는 플레이할 수 없습니다.</b> PC 브라우저에서 이 페이지를 열어 주세요.</p>
         <a class="btn btn--primary" data-link="play" data-cta="info" href="#">브라우저로 플레이</a>
       </div>
-      <div class="card">
-        <p class="tag">WINDOWS</p>
-        <h3>Windows 다운로드판</h3>
-        <p>설치가 필요 없습니다. 인터넷 연결 없이도 플레이할 수 있습니다.</p>
-        <ol>
-          <li>zip 파일을 받아 <b>압축을 풉니다.</b> (zip 안에서 바로 실행하지 마세요)</li>
-          <li>안에 있는 <b>.exe 파일</b>을 더블클릭합니다.</li>
-          <li>코드 서명이 없어 처음 실행할 때 Windows 보호 경고가 뜰 수 있습니다. <b>[추가 정보] → [실행]</b>을 눌러 주세요.</li>
-        </ol>
-        <a class="btn" data-link="download" href="#">Windows 다운로드</a>
-      </div>
     </div>
   </div>
 </section>
@@ -563,7 +539,6 @@
    ──────────────────────────────────────────────── */
 const LINKS = {
   play:     'play/',                         // 브라우저 플레이 — 같은 사이트의 게임 폴더
-  download: 'https://summertumn.itch.io/remnant-archive',   // Windows 내려받기 (itch.io)
   x:        'https://x.com/remi_r_archive'   // 공식 X 계정
 };
 
@@ -671,14 +646,6 @@ var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     caret.insertAdjacentText('beforebegin', text[i++]);
     if (i >= text.length) clearInterval(timer);
   }, 70);
-})();
-
-/* 보존 기억 카운터 */
-(function () {
-  var el = document.getElementById('counter');
-  if (!el || reduce) return;
-  var n = 1204331;
-  setInterval(function () { n += 1; el.textContent = n.toLocaleString('ko-KR'); }, 4200);
 })();
 
 /* ────────────────────────────────────────────────
