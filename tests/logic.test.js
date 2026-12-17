@@ -526,31 +526,61 @@ ok(L.clue('06DE').name === '계정 이력 및 시스템 감사 로그', 'D85 06-
   ok(/sessionStorage\.removeItem\('remnant\.bgmAfterEnding'\)/.test(hub) && /SND\.tryPlay\('bgm1'/.test(hub), 'D91 허브가 표시를 읽고 지운 뒤 한 번 재생');
 }
 
-// 플레이 기록 전송 (Amplitude): 개인정보 금지, 이벤트 이름, 버전 일치, 두 진입점, 판 번호 저장
+// 플레이 기록 전송 (Amplitude): 개인정보 금지, 이벤트 이름, 버전 일치, 네 진입점, 판 번호 저장
 {
+  const tr = fs.readFileSync(path.join(dir, 'js', 'track.js'), 'utf8');
   const ga = fs.readFileSync(path.join(dir, 'js', 'analytics.js'), 'utf8');
   const la = fs.readFileSync(path.join(dir, '..', 'landing', 'analytics.js'), 'utf8');
   const gameHtml = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   const landHtml = fs.readFileSync(path.join(dir, '..', 'landing', 'index.html'), 'utf8');
+  const hubHtml = fs.readFileSync(path.join(dir, '..', 'index (1).html'), 'utf8');
+  const endHtml = fs.readFileSync(path.join(dir, '..', 'shinip_demo_complete.html'), 'utf8');
   const ver = JSON.parse(fs.readFileSync(path.join(dir, '..', 'desktop', 'package.json'), 'utf8')).demoLabel;   // 데모 이름 (demov3)
   const noComment = (t) => t.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  const allCode = noComment(tr) + noComment(ga) + noComment(la) + noComment(hubHtml) + noComment(endHtml);
 
-  ok(!/player_name|player_avatar|\bmemo\b/.test(noComment(ga) + noComment(la)), '전송 코드에 이름·아바타·메모 없음');
-  ['game_start', 'first_clue_acquired', 'first_clue_combo_success', 'demo_ending_reached']
-    .forEach((e) => ok(ga.includes(`'${e}'`), '게임 이벤트 ' + e));
-  ['landing_view', 'demo_cta_click'].forEach((e) => ok(la.includes(`'${e}'`), '랜딩 이벤트 ' + e));
-  ok(ga.includes(`BUILD_VERSION = '${ver}'`) && la.includes(`BUILD_VERSION = '${ver}'`),
-    `build_version = desktop/package.json demoLabel (${ver})`);
+  ok(!/player_name|player_avatar|\bmemo\b/.test(noComment(ga) + noComment(la) + noComment(tr)), '전송 코드에 이름·아바타·메모 없음');
+  /* 명세서 44개 이벤트가 모두 어딘가에서 전송된다 */
+  const EVENTS = ['landing_view', 'demo_cta_click', 'hub_view', 'game_start', 'game_resume', 'stage_entered',
+    'application_submitted', 'id_card_issued', 'security_code_solved', 'tutorial_completed', 'first_clue_acquired',
+    'first_clue_combo_success', 'stage_unlocked', 'interview_completed', 'final_deduction_started', 'final_choice_made',
+    'demo_ending_reached', 'ending_result_viewed', 'postlude_step_viewed', 'ending_collection_viewed', 'demo_end_viewed',
+    'choice_retry_started', 'news_click', 'demo_cta_impression', 'pc_notice_viewed', 'hub_menu_selected',
+    'employee_lookup_submitted', 'clue_note_opened', 'security_code_attempted', 'place_viewed', 'hotspot_checked',
+    'material_part_read', 'clue_acquired', 'archive_opened', 'clue_combo_attempted', 'hint_opened', 'hint_delivered',
+    'memo_opened', 'stage_jumped', 'final_choices_viewed', 'collection_next_clicked', 'demo_end_action_clicked',
+    'active_time_checkpoint', 'game_load_failed'];
+  ok(EVENTS.length === 44, '명세서 이벤트 44개');
+  EVENTS.forEach((e) => ok(allCode.includes(`'${e}'`), '이벤트 전송 자리 ' + e));
+
+  ok(tr.includes(`BUILD_VERSION = '${ver}'`), `build_version = desktop/package.json demoLabel (${ver})`);
+  ok(!ga.includes('BUILD_VERSION =') && !la.includes('BUILD_VERSION ='), 'build_version 은 track.js 한 곳에만 있다');
+  /* 같은 프로젝트 키를 한 곳(track.js)에서만 읽는다 — 화면마다 다른 프로젝트로 갈라지지 않게 */
+  ok((tr.match(/API_KEY_PROD = '[0-9a-f]{32}'/g) || []).length === 1, '웹 공개용 프로젝트 키는 track.js 한 곳');
+  ok(!/[0-9a-f]{32}/.test(noComment(ga) + noComment(la) + noComment(hubHtml) + noComment(endHtml)),
+    '다른 파일에는 프로젝트 키를 넣지 않는다');
+  ok(/API_KEY_TEST = ''/.test(tr), '테스트용 키는 비어 있다 (개발·스테이징에서는 전송하지 않는다)');
+  ok(!/secret|SECRET|api_secret|Bearer /.test(allCode), '소스에 Secret·관리자 토큰이 없다');
+
+  ok(/<script src="js\/track\.js(\?v=\d+)?" data-surface="game">/.test(gameHtml), '게임이 js/track.js 를 불러옴');
   ok(/<script src="js\/analytics\.js(\?v=\d+)?">/.test(gameHtml), '게임이 js/analytics.js 를 불러옴');
   ok(/<script src="analytics\.js">/.test(landHtml), '랜딩이 analytics.js 를 불러옴');
+  ok(/<script src="shinip\/js\/track\.js(\?v=\d+)?" data-surface="hub">/.test(hubHtml), '허브가 track.js 를 불러옴');
+  ok(/<script src="shinip\/js\/track\.js(\?v=\d+)?" data-surface="demo_end">/.test(endHtml), '데모 종료가 track.js 를 불러옴');
   ok(['hero', 'info'].every((loc) => landHtml.includes(`data-cta="${loc}"`)), '랜딩 플레이 버튼 2곳에 cta_location');
   ok(/aria-disabled'\) === 'true'\) return;/.test(la), '잠긴 버튼에서는 demo_cta_click 보내지 않음');
+  /* Windows 앱(app://)·파일 직접 열기(file://)에서는 아예 꺼진다 */
+  ok(/isWeb = proto === 'http:' \|\| proto === 'https:'/.test(tr) && /!isWeb \? 'off'/.test(tr),
+    '웹(http·https)이 아니면 전송하지 않는다 (EXE 동작 유지)');
 
   const s0 = L.recompute(L.newState());
   ok(s0.playthrough_id === null && typeof s0.analytics_sent === 'object', '새 판에 playthrough_id·analytics_sent 칸');
   S.saveCase(Object.assign(s0, { playthrough_id: 'pt-test', analytics_sent: { game_start: true } }));
   const back = S.loadCase();
   ok(back.playthrough_id === 'pt-test' && back.analytics_sent.game_start === true, '새로고침·이어하기에 판 번호·기록 상태 유지');
+  /* 저장 칸 이름과 구조는 그대로 — 기록 전송은 새 이름의 칸만 쓴다 */
+  ok(!/remnant\.present-01'|remnant\.global'/.test(noComment(tr)), 'track.js 는 게임 저장 칸을 건드리지 않는다');
+  ok(/remnant\.track\./.test(tr), '기록 전송은 remnant.track.* 칸만 쓴다');
 }
 
 /* ── 래미 튜토리얼 (D100): 단계 데이터·휴지통·오버레이 ── */

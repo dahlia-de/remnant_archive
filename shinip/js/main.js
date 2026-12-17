@@ -22,6 +22,8 @@ window.R01 = window.R01 || {};
   const RECORDS_ONLY = params.get('view') === 'records';
   /* 이번에 새 판을 시작했는지 (플레이 기록의 game_start 판단용, js/analytics.js) */
   let freshStart = false;
+  /* 플레이 기록용으로만 쓰는 이번 진입 정보 (게임 진행에는 쓰이지 않는다) */
+  const entry = { startMode: null, resumeType: null, fallback: false, retry: null, priorEnding: null };
   function bootRecords() {
     const root = document.getElementById('app');
     root.append(
@@ -41,17 +43,27 @@ window.R01 = window.R01 || {};
     const mode = params.get('mode');
     // 허브 [이어서 출근하기]에서 중간 세이브 파일을 고르면 ?mode=load&save=<id> (D43)
     let state = mode === 'load' ? S.loadSave(params.get('save')) : mode === 'new' ? null : S.loadCase();
-    if (mode === 'load' && !state) state = S.loadCase();
+    if (mode === 'load' && !state) { state = S.loadCase(); entry.fallback = true; }
+    if (state && mode !== 'replay-choice' && mode !== 'restart-search') {
+      entry.resumeType = mode === 'load' ? (entry.fallback ? 'auto' : 'save') : mode === 'continue' ? 'continue' : 'auto';
+    }
     if (mode === 'replay-choice' || mode === 'restart-search') {
+      const priorEnding = state ? state.ending_id : null;
       const replay = S.replay(mode, state);
       if (replay) {
         state = replay;
         freshStart = mode === 'restart-search';
+        entry.resumeType = null;
+        entry.priorEnding = priorEnding;
+        if (mode === 'restart-search') entry.startMode = 'restart_search';
+        else entry.retry = replay.page;              // 같은 판으로 06·07 복귀
       }
     }
     if (!state) {
       S.clearCase();                 // R-84: 진행 칸만 비운다. remnant.global은 그대로
       freshStart = true;
+      entry.startMode = 'new';
+      entry.resumeType = null;
       state = L.recompute(L.newState());
       S.setStatus('in_progress');    // R-81: 시작할 때 in_progress
       S.saveCase(state);
@@ -72,8 +84,12 @@ window.R01 = window.R01 || {};
   const app = (R.app = {
     state: null,
     commit(fn) {
+      const was = app.state ? app.state.page : null;
       fn(app.state);
-      if (R.analytics) R.analytics.milestones(app.state);   // 지나간 지점을 기록 (보냈다는 표시도 아래 저장에 함께 담긴다)
+      if (R.analytics) {
+        R.analytics.milestones(app.state);   // 지나간 지점을 기록 (보냈다는 표시도 아래 저장에 함께 담긴다)
+        if (app.state.page !== was) trackStage(app.state, was);
+      }
       S.saveCase(app.state);         // 모든 변경을 바로 저장 (R-80)
       app.render();
     },
@@ -124,6 +140,13 @@ window.R01 = window.R01 || {};
     }
   });
 
+  /* 화면이 실제로 바뀐 순간에만 단계 진입을 기록한다 (플레이 기록 전용, js/analytics.js) */
+  function trackStage(state, previous) {
+    if (!R.analytics) return;
+    R.analytics.checkpoint(state, 'stage');
+    R.analytics.stage(state, state.page, null, previous);
+  }
+
   /* ---------- 상단 진행 단계 표시줄 (수색 1부터). 이미 진행한 단계는 눌러서 돌아갈 수 있다 ---------- */
   function stepBar(s) {
     if (!L.STEPS.some(([p]) => p === s.page)) return null;
@@ -133,7 +156,12 @@ window.R01 = window.R01 || {};
       const can = L.canJump(s, p);
       return h('button', { type: 'button', class: 'step-tab' + (cur ? ' on' : '') + (reached ? ' reached' : '') + (can ? ' can' : ''),
         disabled: !can, 'aria-current': cur ? 'step' : null, title: can ? label + '(으)로 돌아가기' : null,
-        onClick: () => app.commit((st) => L.jump(st, p)) },
+        onClick: () => {
+          const from = s.page;
+          let moved = false;
+          app.commit((st) => { moved = L.jump(st, p); });
+          if (moved && R.analytics) R.analytics.jump(app.state, from, p);
+        } },
       h('span', { class: 'step-no mono' }, String(i + 1).padStart(2, '0')), h('span', null, label));
     }));
   }
@@ -169,12 +197,21 @@ window.R01 = window.R01 || {};
   else {
     app.state = boot();
     app.render();
-    /* 첫 화면이 그려져 조작할 수 있게 된 다음에 기록한다 (판 번호 → 새 판 시작 → 이미 지나간 지점) */
+    /* 첫 화면이 그려져 조작할 수 있게 된 다음에 기록한다 (판 번호 → 새 판 시작·복원 → 이미 지나간 지점) */
     if (R.analytics) {
       const s = app.state;
-      let touched = R.analytics.ensureId(s);
-      if (freshStart && R.analytics.gameStart(s, 'new')) touched = true;
-      if (R.analytics.milestones(s)) touched = true;
+      const A = R.analytics;
+      let touched = A.ensureId(s, freshStart);
+      A.begin(s);
+      /* 새로고침은 '복원'으로 세지 않는다 — 허브에서 고른 이어하기·중간 세이브와 이 탭의 첫 진입만 복원이다 */
+      const firstInTab = window.RTRACK ? window.RTRACK.onceInTab('game') : true;
+      if (entry.resumeType === 'auto' && !firstInTab) entry.resumeType = null;
+      if (freshStart && A.gameStart(s, entry.startMode || 'new')) touched = true;
+      if (entry.retry) A.retryStarted(s, entry.retry, entry.priorEnding);
+      else if (entry.resumeType) A.resume(s, entry.resumeType, entry.fallback);
+      if (A.milestones(s)) touched = true;
+      /* 이 문서에서 실제로 보고 있는 화면 (새로고침·복원 구분) */
+      A.stage(s, s.page, freshStart ? 'forward' : entry.retry ? 'retry' : entry.resumeType ? 'restore' : 'reload', null);
       if (touched) S.saveCase(s);
     }
   }

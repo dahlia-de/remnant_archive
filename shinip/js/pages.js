@@ -17,6 +17,8 @@ window.R01 = window.R01 || {};
   P.stepNo = (page) => String(L.STEPS.findIndex(([p]) => p === page) + 1).padStart(2, '0'); // 진행 단계 표시줄 번호
   const section = (title, ...kids) => h('section', { class: 'panel' }, h('h2', null, title), kids);
   const commit = (fn) => R.app.commit(fn);
+  /* 플레이 기록 전송 (js/analytics.js). 없거나 실패해도 게임은 그대로 돌아간다 */
+  const track = (fn) => { try { if (R.analytics) fn(R.analytics, R.app.state); } catch (e) { /* 무시 */ } };
   const typeLabel = (c) => (c.type === 'cctv' ? 'CCTV' : '문서');
 
   /* ---------- 01 오프닝·입사 (prd.md 2단계) ---------- */
@@ -90,7 +92,13 @@ window.R01 = window.R01 || {};
     if (s.opening_step === 'resume') {
       R.sound.stop('web1', 2);        // 사원증을 만들 이름 입력 창 — 웹툰 1부 음악을 2초 페이드아웃 (D110). 건너뛰어도 여기서 꺼진다
       const input = h('input', { class: 'input', maxlength: '16', placeholder: '이름', 'aria-label': '이름' });
-      const submit = () => { pickedAvatar = null; commit((st) => L.submitResume(st, input.value)); };
+      /* 이름은 어떤 속성에도 넣지 않는다 — 제출했다는 사실과 걸린 시간만 기록한다 */
+      const submit = () => {
+        pickedAvatar = null;
+        let ok = false;
+        commit((st) => { ok = L.submitResume(st, input.value); });
+        if (ok) track((A, st) => A.step(st, 'application'));
+      };
       setTimeout(() => input.focus(), 0);
       return win('이력서',
         h('form', { class: 'resume', onSubmit: (e) => { e.preventDefault(); submit(); } },
@@ -109,8 +117,12 @@ window.R01 = window.R01 || {};
           h('div', { class: 'idcard-side' },
             h('p', null, '사진 선택'),
             h('div', { class: 'avatar-picks' }, picks),
-            button('발급', () => { R.sound.play(4); commit((st) => L.issueIdCard(st, pickedAvatar)); },
-              { primary: true, disabled: pickedAvatar === null }))));
+            button('발급', () => {
+              R.sound.play(4);
+              let ok = false;
+              commit((st) => { ok = L.issueIdCard(st, pickedAvatar); });   // 고른 사진(아바타)은 기록하지 않는다
+              if (ok) track((A, st) => A.step(st, 'id_card'));
+            }, { primary: true, disabled: pickedAvatar === null }))));
     }
     return null;
   }
@@ -435,7 +447,7 @@ window.R01 = window.R01 || {};
           const open = L.placeOpen(s, pl.id);
           const n = foundIn(s, pl.id);
           return h('button', { type: 'button', class: 'map-room ' + pl.id + (open ? '' : ' closed'), disabled: !open,
-            onClick: () => { curPlace = pl.id; R.app.render(); } },
+            onClick: () => { curPlace = pl.id; track((A, st) => A.place(st, pl.id)); R.app.render(); } },
           h('span', { class: 'map-name' }, pl.name),
           open ? h('span', { class: 'map-got' }, '확보 ' + n) : h('span', { class: 'map-lock' }, '출입 통제'),
           open ? h('span', { class: 'map-badges' }, placeBadges(s, pl.id)) : null);
@@ -464,7 +476,7 @@ window.R01 = window.R01 || {};
     if (!canTut() || R.tut.running()) return;
     /* 첫 단계는 [추리 메모장]을 눌러야 넘어간다. 눌러서 열린 메모장은 다음 단계로 갈 때 닫는다 (D111) */
     R.tut.run(R.tut.steps('search1', { closeMemo: () => P.closeMemo() }), {
-      onEnd: () => commit((st) => { st.tut_search1_done = true; })
+      onEnd: () => { commit((st) => { st.tut_search1_done = true; }); track((A, st) => A.tutorial(st, 'search1')); }
     });
   }
 
@@ -475,7 +487,7 @@ window.R01 = window.R01 || {};
     const s = R.app.state;
     let steps = R.tut.steps('combo');
     if (s.connection_C01) steps = steps.slice(-2);     // 새 단서 안내 + [래미 AI] 안내만 (D100 ⑥ · D115)
-    R.tut.run(steps, { onEnd: () => commit((st) => { st.tut_combo_done = true; }) });
+    R.tut.run(steps, { onEnd: () => { commit((st) => { st.tut_combo_done = true; }); track((A, st) => A.tutorial(st, 'combo')); } });
   }
 
   /* 마지막 기록 화면을 닫은 뒤 호출한다. 조건이 맞을 때만 조합 안내가 시작된다 */
@@ -497,11 +509,18 @@ window.R01 = window.R01 || {};
   function pressSpot(sp, where) {
     const it = sp.item;
     focusSpot = [sp.id, where];
+    const place = curPlace;
     if (!L.itemShown(R.app.state, it)) {                   // 아직 열리지 않음: 눌러 본 기록만 (열람·획득 아님, 문구 없음)
       commit((st) => L.checkSpot(st, sp.id));
+      track((A, st) => A.spot(st, sp.id, place));
       return;
     }
-    commit((st) => { L.checkSpot(st, sp.id); L.viewItem(st, it); });
+    /* 기록은 상태를 바꾼 자리 안에서 — 열람이 자료 획득으로 이어질 때 순서가 뒤바뀌지 않게 */
+    commit((st) => {
+      L.checkSpot(st, sp.id);
+      track((A) => { A.spot(st, sp.id, place); if (it.part) A.partRead(st, it.clue, it.part); });
+      L.viewItem(st, it);
+    });
     R.sound.play(14);
     if (it.note) showNote(it.note);
     else showEvidence(L.clue(it.clue), { part: it.part });
@@ -600,6 +619,7 @@ window.R01 = window.R01 || {};
             // 신원 확인 화면 없이 바로 엔딩 1 (D41)
             if (none && !st.identity_revealed && L.resolveEnding1(st)) R.store.recordEnding(1, st.investigation_grade);
           });
+          track((A, st) => A.finalStart(st));
           P.ramiEvent('final');
         } }
       ]
@@ -715,7 +735,17 @@ window.R01 = window.R01 || {};
     const recWrap = h('details', { class: 'iv-recwrap' },
       h('summary', { class: 'mono' }, '진술 기록 보기'), recBox);
     /* 열 때마다 맨 위부터 보여 준다 (예전에는 그릴 때 맨 아래로 내려 두어 열면 끝부분이 보였다, D111) */
-    recWrap.addEventListener('toggle', () => { if (recWrap.open) recBox.scrollTop = 0; });
+    recWrap.addEventListener('toggle', () => {
+      if (!recWrap.open) return;
+      recBox.scrollTop = 0;
+      /* 펼친 채 1초 이상 실제로 보였을 때만 열람·재열람으로 센다 (질문당 1회, 직원+질문 ID로 구별) */
+      const who = viewWho;
+      const ids = asked.map((qi) => who + ':Q' + (qi + 1));
+      setTimeout(() => {
+        if (!recWrap.isConnected || !recWrap.open) return;
+        track((A, st) => A.statementSeen(st, ids));
+      }, 1000);
+    });
     if (!ivTimer) ivTimer = setInterval(ivTick, 1000);
 
     const nextHint = !canAsk && turn && s['interview_' + viewWho + '_done']
@@ -753,6 +783,7 @@ window.R01 = window.R01 || {};
      게임 진행 중(엔딩을 마치고 들어옴, s 있음)이면 버튼이 데모 종료 페이지로, 허브 [보존 기록](s 없음)이면 허브로 간다 (D79) */
   const LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
   P.collection = function (s) {
+    if (s) track((A, st) => A.collectionViewed(st));        // 허브 [보존 기록](s 없음)에서는 기록하지 않는다
     const seen = R.store.endingsSeen();
     const locked = (id) => {
       const ico = h('span', { class: 'lock-ico' }); ico.innerHTML = LOCK_SVG;   // 고정 SVG
@@ -762,7 +793,9 @@ window.R01 = window.R01 || {};
       [1, 2, 3].map((id) => seen[id]
         ? card('ENDING 0' + id + ' — ' + R.ENDINGS[id].title, { tag: seen[id], sub: R.ENDINGS[id].ko })
         : locked(id)),
-      h('div', { class: 'row end' }, button(s ? '다음페이지' : '허브로 돌아가기', () => (s ? R.app.goDemo() : R.app.goHub()), { primary: true })));
+      h('div', { class: 'row end' }, button(s ? '다음페이지' : '허브로 돌아가기', () => {
+        if (s) { track((A, st) => A.collectionNext(st)); R.app.goDemo(); } else R.app.goHub();
+      }, { primary: true })));
   };
 
   /* ---------- My Archive — 오른쪽 사이드바 (래미 AI 창과 같은 형태). 조합 화면은 4단계 ---------- */
@@ -820,7 +853,8 @@ window.R01 = window.R01 || {};
       const [a, b] = slots;
       if (!a || !b) return;
       let res = null;
-      commit((st) => { res = L.tryConnect(st, a, b); });
+      /* 기록은 상태를 바꾼 자리 안에서 — 조합 시도가 '첫 조합 성공'보다 뒤에 남지 않게 */
+      commit((st) => { res = L.tryConnect(st, a, b); track((A) => A.combo(st, a, b, res, 'archive')); });
       slots = [null, null];
       if (res.result === 'success') {
         comboMsg = { ok: true, text: R.TEXT.newClue, card: R.CONNECTIONS[res.id].card };
@@ -913,6 +947,7 @@ window.R01 = window.R01 || {};
       st.memo_opened = true; R.store.saveCase(st);
       document.querySelectorAll('.memo-dot').forEach((d) => d.remove());
     }
+    track((A, x) => A.memoOpen(x));
     const area = h('textarea', { class: 'memo-text', placeholder: '여기에 메모를 입력하세요.', 'aria-label': '추리 메모', spellcheck: 'false' });
     area.value = st.memo || '';
     let timer = null;
@@ -936,6 +971,7 @@ window.R01 = window.R01 || {};
 
   /* 수색 화면의 [My Archive] 버튼: 같은 사이드바를 화면 위에 띄운다 */
   P.archive = function (s) {
+    track((A, st) => A.archiveOpen(st));
     const over = h('div', { class: 'in-over side' });
     /* My Archive 를 닫으면 래미 AI 힌트도 함께 닫는다 (D113) */
     const close = () => { if (R.hint && R.hint.active()) R.hint.close(); over.remove(); document.removeEventListener('keydown', esc); };

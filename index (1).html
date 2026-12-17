@@ -428,6 +428,8 @@
 })();
 </script>
 <!-- 효과음 (D83): 설정 data/sfx.js, 재생 js/sound.js. 소리 켜짐/꺼짐은 remnant.global.settings.sound -->
+<!-- 플레이 기록 전송 (Amplitude). 코어는 shinip/js/track.js 한 곳에 있다. 못 받아도 허브는 그대로 동작한다 -->
+<script src="shinip/js/track.js?v=38" data-surface="hub"></script>
 <script src="shinip/data/sfx.js"></script>
 <script src="shinip/js/sound.js"></script>
 <script>
@@ -730,6 +732,28 @@ const LIVE_LINKS  = true;   // 메뉴를 실제 페이지로 연결 (false면 �
   });
   showSound();
   document.getElementById('motion').addEventListener('click', ()=>{ S.reduced = !S.reduced; saveReduced(S.reduced); apply(); });
+
+  /* ===== 플레이 기록 전송 (shinip/js/track.js) =====
+     보내는 이벤트 3개 — hub_view · hub_menu_selected · employee_lookup_submitted.
+     조회 문자열·이름 같은 입력값은 어떤 속성에도 넣지 않는다 (결과 종류만 보낸다) */
+  const TR = window.RTRACK || null;
+  function track(name, props){ try { if (TR) TR.track(name, props); } catch(e){} }
+  const MENU_ID = new Map([[newBtn,'new'],[contBtn,'continue'],[memBtn,'memory_files']]);
+  if (TR){
+    const from = TR.takeEntry();      // 랜딩 [브라우저로 플레이] · 데모 종료 [허브로 돌아가기] 가 남긴 표시
+    track('hub_view', { entry_source: from === 'cta' ? 'landing_cta' : from === 'ending' ? 'ending_return' : 'direct' });
+    items.forEach(btn => btn.addEventListener('click', ()=>{
+      if (btn.getAttribute('aria-disabled') === 'true') return;   // 잠긴 메뉴는 이동이 없으므로 보내지 않는다
+      const id = MENU_ID.get(btn);
+      if (!id) return;                                           // [보존 기록]·[설정]은 명세에 없는 메뉴
+      track('hub_menu_selected', { menu_id: id });
+      if (id === 'new' || id === 'continue') TR.flush();
+    }));
+    document.getElementById('lookup').addEventListener('submit', ()=>{
+      const empty = !document.getElementById('q').value.trim();
+      track('employee_lookup_submitted', { result_type: empty ? 'empty' : 'no_result' });
+    });
+  }
 
   apply();
   items[0].focus({preventScroll:true});

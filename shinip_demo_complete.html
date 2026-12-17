@@ -51,6 +51,8 @@ html{background:#05070f}body.returning-to-hub::after{content:'';position:fixed;i
 <div class="notice"><div class="section-label">UPCOMING TRANSMISSION</div><h3>후속 소식 안내</h3><p>아직 공개되지 않은 기록과 새로운 이야기가 여러분을 기다리고 있습니다.<br>정식 출시 및 텀블벅 펀딩 소식은 공식 채널을 통해 안내될 예정입니다.</p></div></section>
 <div class="actions"><button id="hub">허브로 돌아가기</button><button class="secondary" id="news" hidden>후속 소식 확인하기</button></div><footer class="foot">NOTHING IS EVER LOST. · REMNANT ARCHIVE</footer>
 </main>
+<!-- 플레이 기록 전송 (Amplitude). 코어는 shinip/js/track.js 한 곳에 있다. 못 받아도 이 화면은 그대로 동작한다 -->
+<script src="shinip/js/track.js?v=38" data-surface="demo_end"></script>
 <!-- 효과음 (D83): 32 [허브로 돌아가기] -->
 <script src="shinip/data/sfx.js"></script>
 <script src="shinip/js/sound.js"></script>
@@ -62,6 +64,23 @@ const NEWS_URL = 'https://x.com/remi_r_archive';
 if(window.R01&&R01.sound)R01.sound.preload(['32']);
 /* 엔딩 뒤 허브로 돌아갈 때만 허브 배경음을 한 번 틀도록 표시를 남긴다 (이 탭에서만, 허브가 읽고 바로 지운다, D91) */
 const replayOptions = new URLSearchParams(location.search);
+
+/* ===== 플레이 기록 전송 (shinip/js/track.js) =====
+   보내는 이벤트 3개 — demo_end_viewed · demo_end_action_clicked · news_click.
+   회차·시도·엔딩 번호는 게임 진행 칸(remnant.present-01)에서 읽기만 한다 (고치지 않는다) */
+const TR = window.RTRACK || null;
+const PLAY = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('remnant.present-01') || 'null');
+    const st = saved && saved.state ? saved.state : {};
+    const sent = st.analytics_sent || {};
+    return { playthrough_id: st.playthrough_id || null, ending_id: st.ending_id || null, ending_attempt_id: sent.attempt_id || null };
+  } catch (e) { return {}; }
+})();
+function track(name, props){
+  try { if (TR) TR.track(name, Object.assign({}, PLAY, props)); } catch (e) {}
+}
+const RETRY_TARGET = replayOptions.get('choice') === 'search' ? '06' : replayOptions.get('choice') === '1' ? '07' : null;
 if (replayOptions.get('restart') === '1' && replayOptions.get('remaining-ending') === '1') {
   document.getElementById('remaining-ending').hidden = false;
 }
@@ -75,11 +94,18 @@ for (const [flag, mode] of [['choice', 'replay-choice'], ['restart', 'restart-se
   }
   row.hidden = false;
   row.querySelector('button').addEventListener('click', () => {
+    track('demo_end_action_clicked', {
+      action: mode === 'replay-choice' ? 'replay_choice' : 'restart_search',
+      target_stage_id: mode === 'replay-choice' ? RETRY_TARGET : '03'
+    });
+    if (TR) TR.flush();
     location.href = 'shinip/index.html?mode=' + mode;
   });
 }
 const hubButton = document.getElementById('hub');
 hubButton.addEventListener('click', () => {
+  track('demo_end_action_clicked', { action: 'hub' });
+  if (TR) { TR.setEntry('ending'); TR.flush(); }      // 허브가 '엔딩 복귀'로 읽는다
   hubButton.disabled = true;
   document.body.classList.add('returning-to-hub');
   try { sessionStorage.setItem('remnant.bgmAfterEnding','1'); } catch (e) {}
@@ -95,6 +121,16 @@ window.addEventListener('pageshow', () => {
   document.body.classList.remove('returning-to-hub');
 });
 const news=document.getElementById('news');
-if(NEWS_URL){news.hidden=false;news.addEventListener('click',()=>{window.open(NEWS_URL,'_blank','noopener,noreferrer')})}
+if(NEWS_URL){news.hidden=false;news.addEventListener('click',()=>{
+  track('news_click', { origin: 'demo_end' });        // 외부 X 링크에는 사용자 식별자를 넘기지 않는다
+  window.open(NEWS_URL,'_blank','noopener,noreferrer');
+})}
+/* 버튼 표시 여부를 모두 정한 뒤에 화면 도달을 기록한다 (후속 행동별 분모) */
+track('demo_end_viewed', {
+  can_retry: !document.getElementById('replay-choice').hidden,
+  can_restart: !document.getElementById('restart-search').hidden,
+  news_visible: !!NEWS_URL,
+  retry_target: RETRY_TARGET
+});
 </script>
 </body></html>

@@ -16,6 +16,10 @@ window.R01 = window.R01 || {};
   const h = R.ui.h;
   const L = R.logic;
   const D = () => R.RAMI_HINTS;
+  /* 플레이 기록 전송 (js/analytics.js). 없거나 실패해도 힌트는 그대로 동작한다 */
+  const track = (fn) => { try { if (R.analytics) fn(R.analytics, R.app.state); } catch (e) { /* 무시 */ } };
+  /* 힌트 분류값(hint_key)은 아래 다섯 가지 고정값만 쓴다. 대사 원문은 보내지 않는다 */
+  const HINT_KEYS = { combine: 'combine', missed: 'missed', next: 'next', ending: 'ending' };
 
   let live = null;          // 지금 열려 있는 힌트 창
   H.active = () => !!live;
@@ -36,7 +40,7 @@ window.R01 = window.R01 || {};
         const req = key && REQUIRED.includes(key);
         if (kind === 'required' && !req) return;
         if (kind === 'optional' && req) return;
-        out.push({ place: pl.id, placeName: pl.name, spot: spot.name });
+        out.push({ place: pl.id, placeName: pl.name, spot: spot.name, clue: key || null });
       });
     });
     return out;
@@ -157,6 +161,35 @@ window.R01 = window.R01 || {};
     return { t: T.same_path };
   }
 
+  /* 진행 질문이 가리키는 대상 (플레이 기록의 target_id 전용 — 대사 선택에는 쓰이지 않는다).
+     분명하지 않으면 null 을 돌려주고 억지로 연결하지 않는다 */
+  function missedTarget(s) {
+    if (s.final_deduction_started) return openCombos(s).indexOf('C13') >= 0 ? 'C13' : null;
+    const st = L.searchStage(s);
+    if (st === 1) {
+      if (partLeft(s, '03A').length) return '03A';
+      if (!L.has(s, '03B')) return '03B';
+      if (partLeft(s, '03C').length) return '03C';
+    }
+    if (st === 2) {
+      if (L.placeOpen(s, 'lab') && !L.has(s, '05D') && !L.has(s, '05C')) return '05C';
+      const req = unread(s, 'required');
+      if (req.length) return req[0].clue;
+    }
+    if (st === 3 && !L.has(s, '06A')) return '06A';
+    const req = unread(s, 'required');
+    if (req.length) return req[0].clue;
+    const opt = unread(s, 'optional');
+    if (opt.length) return opt[0].clue;
+    return null;
+  }
+  function askTarget(s, kind) {
+    const c13 = s.c13_step_open && !s.c13_step_done && openCombos(s).indexOf('C13') >= 0;
+    if (kind === 'missed') return missedTarget(s);
+    if (kind === 'combine' || kind === 'next') return c13 ? 'C13' : null;
+    return null;                       // [다른 결말 확인 방법]은 특정 자료를 가리키지 않는다
+  }
+
   /* ---------- 카드 질문의 답 고르기 (대사표 2·5절) ---------- */
   function answerCompare(s, card) {
     if (card.combo) return { t: D().comboCard };                 // 조합 결과(NEW) 카드
@@ -223,6 +256,7 @@ window.R01 = window.R01 || {};
   H.open = function (s, opts) {
     opts = opts || {};
     H.close();
+    track((A, st) => A.hintOpen(st));
     const U = D().ui;
 
     /* 패널 한 장 (시안 패널UI-01~03). 안쪽 내용만 갈아 끼우고 패널 자체는 그대로 둔다 */
@@ -290,7 +324,7 @@ window.R01 = window.R01 || {};
       }
       const a = kind === 'missed' ? answerMissed(st) : kind === 'combine' ? answerCombine(st)
         : kind === 'next' ? answerNext(st) : answerEnding(st);
-      show(a, 'ask:' + kind);
+      show(a, 'ask:' + kind, HINT_KEYS[kind] || kind, askTarget(st, kind));
     }
 
     /* ---------- 답변 화면 (패널UI-03) ---------- */
@@ -309,11 +343,13 @@ window.R01 = window.R01 || {};
       place();
     }
 
-    /* 답변 한 건을 보여 준다. more 가 있을 때만 [좀 더 알려줘] */
-    function show(a, key) {
+    /* 답변 한 건을 보여 준다. more 가 있을 때만 [좀 더 알려줘]
+       유효한 답변을 실제로 집계하는 이 자리에서만 기록한다 (패널 열기·한도 안내는 제외) */
+    function show(a, key, hintKey, targetId) {
       const more = a.more !== undefined ? a.more : (a.t && a.t.more ? fill(a.t.more, a.v) : null);
       answerView(fill(a.t && a.t.first, a.v), more);
       if (key) countHint(key);
+      if (key && hintKey) track((A, st) => A.hintDelivered(st, hintKey, targetId || null));
     }
 
     /* 카드를 골랐을 때: 카드 옆에 질문 두 개 (로직 개편 2절) */
@@ -324,12 +360,12 @@ window.R01 = window.R01 || {};
       cardAsks.textContent = '';
       cardAsks.classList.add('on');
       const id = card.combo ? 'combo:' + card.combo : card.key;
-      const ask = (label, fn) => cardAsks.append(h('button', { type: 'button', class: 'rh-card-btn', onClick: () => {
-        if (overLimit(R.app.state, id)) { show({ t: { first: U.limitOver } }); return; }
-        show(fn(R.app.state, card), id);
+      const ask = (label, fn, hintKey) => cardAsks.append(h('button', { type: 'button', class: 'rh-card-btn', onClick: () => {
+        if (overLimit(R.app.state, id)) { show({ t: { first: U.limitOver } }); return; }   // 한도 안내는 집계하지 않는다
+        show(fn(R.app.state, card), id, hintKey, id);
       } }, label));
-      ask(D().cardAsk.compare, answerCompare);
-      ask(D().cardAsk.look, answerLook);
+      ask(D().cardAsk.compare, answerCompare, 'card_compare');
+      ask(D().cardAsk.look, answerLook, 'card_look');
       place();
     };
 

@@ -6,6 +6,8 @@ window.R01 = window.R01 || {};
   const L = R.logic;
   const I = R.INTRANET, RA = R.RAMI, CN = R.CLUE_NOTE, M = R.MESSENGER, O = R.OPENING;
   const commit = (fn) => R.app.commit(fn);
+  /* 플레이 기록 전송 (js/analytics.js). 없거나 실패해도 게임은 그대로 돌아간다 */
+  const track = (fn) => { try { if (R.analytics) fn(R.analytics, R.app.state); } catch (e) { /* 무시 */ } };
   const fill = (t, s) => t.replace(/\{name\}/g, s.player_name);
 
   /* 화면에만 있는 상태 (저장하지 않음) */
@@ -136,6 +138,7 @@ window.R01 = window.R01 || {};
       onEnd: () => {
         ui.talking = false;
         commit((st) => { L.finishIntro(st); st.tut_intranet_done = true; });
+        track((A, st) => A.tutorial(st, 'intranet'));
       }
     });
   }
@@ -397,8 +400,11 @@ window.R01 = window.R01 || {};
     const code = h('input', { class: 'input mono note-in', maxlength: '28', placeholder: CN.inputLabel, 'aria-label': CN.inputLabel });
     const submit = () => {
       let ok = false;
+      const can = !s.security_code_correct;
       commit((st) => { ok = L.submitCode(st, code.value); });
       R.sound.play(ok ? 9 : 10);
+      /* 답안 자체는 보내지 않는다 — 몇 번째 시도였는지와 맞았는지만 (A.codeAttempt) */
+      if (can) track((A, st) => A.codeAttempt(st, ok));
       if (!ok) ramiSay([RA.codeWrong]);
     };
     code.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
@@ -430,7 +436,12 @@ window.R01 = window.R01 || {};
   function ramiPanel(s) {
     const chips = RA.questions.filter((q) => !q.needs || s[q.needs]).map((q) => h('button', { type: 'button', class: 'rami-chip', onClick: () => {
       ramiSay(q.a.map((t) => fill(t, s)), () => {
-        if (q.opens === 'clueNote') { commit((st) => L.openClueNote(st)); R.sound.play(8); }        // 8: 쪽지 펼침
+        if (q.opens === 'clueNote') {
+          let opened = false;
+          commit((st) => { opened = L.openClueNote(st); });
+          R.sound.play(8);        // 8: 쪽지 펼침
+          if (opened) track((A, st) => A.clueNote(st));
+        }
         else R.app.render();
       });
     } }, q.chip || q.q));

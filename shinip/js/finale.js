@@ -6,6 +6,8 @@ window.R01 = window.R01 || {};
   const { h, button, modal, toast } = R.ui;
   const L = R.logic, P = R.pages, T = R.TEXT, F = R.FINALE;
   const commit = (fn) => R.app.commit(fn);
+  /* 플레이 기록 전송 (js/analytics.js). 없거나 실패해도 게임은 그대로 돌아간다 */
+  const track = (fn) => { try { if (R.analytics) fn(R.analytics, R.app.state); } catch (e) { /* 무시 */ } };
   const reduced = () => document.body.classList.contains('reduced'); // 허브 설정 또는 기기 설정 (main.js applyReduced)
   const typeLabel = (c) => (c.type === 'cctv' ? 'CCTV' : '문서');
 
@@ -70,7 +72,8 @@ window.R01 = window.R01 || {};
     const compare = () => {
       if (!pick) return;
       let res = null;
-      commit((st) => { res = L.c13Try(st, pick); });
+      const target = pick;
+      commit((st) => { res = L.c13Try(st, target); track((A) => A.combo(st, '06G', target, res, 'c13')); });
       pick = null;
       if (res && res.result === 'wrong') toast(T.wrongPair);
       R.app.render();
@@ -100,7 +103,13 @@ window.R01 = window.R01 || {};
 
   /* ---------- 최종 선택 (9절) ---------- */
   function choiceView(s) {
-    const choose = (c) => commit((st) => { if (L.finalChoice(st, c)) R.store.recordEnding(st.ending_id, st.investigation_grade); });
+    /* 실제로 노출된 선택지만 기록한다 (선택 불가와 선택 포기 구분) */
+    track((A, st) => A.choicesViewed(st, st.disconnect_eligible ? ['transfer', 'disconnect'] : ['transfer']));
+    const choose = (c) => {
+      let ok = false;
+      commit((st) => { ok = L.finalChoice(st, c); if (ok) R.store.recordEnding(st.ending_id, st.investigation_grade); });
+      if (ok) track((A, st) => A.choiceMade(st, c));
+    };
     return h('section', { class: 'fin fin-choice' },
       h('div', { class: 'choice-text' }, T.finalChoice.map((t) => h('p', { class: 'mono' }, t))),
       h('div', { class: 'row center' },
@@ -320,6 +329,7 @@ window.R01 = window.R01 || {};
   let logoutSfx = false;    // 29-1 로그아웃 효과음은 엔딩 1 한 번에 한 번만 (D88)
   let end3Bgm = false;      // 엔딩 3 배경음은 한 판에 한 번만 시작한다 (D110)
   P.ending = function (s) {
+    if (s.ending_postlude) track((A, st) => A.postludeStep(st, st.ending_postlude));
     if (s.ending_id === 3) {
       if (s.ending_postlude === 'participant-review') return participantReview();
       if (['correction', 'correction-thought'].includes(s.ending_postlude)) return correctionView(s);
@@ -344,6 +354,7 @@ window.R01 = window.R01 || {};
       return wrap;
     }
     if (endPhase === 'result') {
+      track((A, st) => A.resultViewed(st));
       const g = s.investigation_grade;
       const extra = g === 'COMPLETE' ? R.GRADE_EXTRA[s.ending_id]
         .replace('{clues}', s.clue_order.length).replace('{tries}', s.tried_pairs.length).replace('{talks}', s.rami_log.length) : null;
