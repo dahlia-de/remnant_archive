@@ -44,6 +44,11 @@ def fail(msg):
 def web_files():
     """(zip 안 경로, 원본 경로) 목록"""
     files = [(HUB_NEW if p == HUB_OLD else p, os.path.join(ROOT, p)) for p in PAGES]
+    # 허브가 쓰는 images/ (못 찾으면 HTML 안의 사본으로 대체되지만, 그만큼 헛된 요청이 생긴다)
+    for base, _, names in os.walk(os.path.join(ROOT, 'images')):
+        for n in names:
+            src = os.path.join(base, n)
+            files.append((os.path.relpath(src, ROOT).replace(os.sep, '/'), src))
     for base, _, names in os.walk(os.path.join(ROOT, 'shinip')):
         for n in names:
             src = os.path.join(base, n)
